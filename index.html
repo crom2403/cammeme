@@ -164,7 +164,9 @@
             <!-- Ảnh nền tải lên (fallback khi không có camera hoặc người dùng chọn ảnh) -->
             <img id="bgImage" alt="Ảnh nền" class="hidden absolute inset-0 w-full h-full object-cover transition-transform duration-150" />
 
-            <!-- Lớp phủ Filter Overlay hiển thị trực tiếp -->
+            <canvas id="filmPreview" class="hidden pointer-events-none absolute inset-0 w-full h-full" aria-hidden="true"></canvas>
+
+        <!-- Lớp phủ Filter Overlay hiển thị trực tiếp -->
             <div id="overlayLayer" class="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden">
                 <img id="overlayPreviewImg" alt="Filter Overlay" class="w-full h-full object-contain origin-center transition-opacity duration-75" />
                 <!-- Lớp chữ meme cho chế độ Viền Meme -->
@@ -284,6 +286,18 @@
                 <option value="landscape">Ngang · 16:9</option>
             </select>
         </div>
+        <section id="filmControls" aria-label="Màu film" class="w-full max-w-md mx-auto">
+            <div class="flex items-center justify-between px-1 mb-2">
+                <span class="text-[11px] font-semibold tracking-wider uppercase text-zinc-400">Màu film</span>
+                <span id="filmDescription" class="text-[10px] text-zinc-400">Màu nguyên bản</span>
+            </div>
+            <div id="filmStrip" role="group" aria-label="Chọn màu film" class="flex gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+            <div class="flex items-center gap-3 px-1 mt-1">
+                <label for="filmAmount" class="text-[11px] text-zinc-400 whitespace-nowrap">Độ đậm</label>
+                <input id="filmAmount" aria-label="Độ đậm màu film" type="range" min="0" max="100" value="80" class="w-full">
+                <output id="filmAmountValue" for="filmAmount" class="text-[11px] text-zinc-300 w-8 text-right">80%</output>
+            </div>
+        </section>
         <section aria-label="Chọn meme" class="w-full max-w-md mx-auto">
             <div class="flex items-center justify-between px-1 mb-2">
                 <span class="text-[11px] font-semibold tracking-wider uppercase text-zinc-400">Meme</span>
@@ -362,6 +376,7 @@
     <div id="toast" class="pointer-events-none hidden fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-zinc-900/95 border border-white/15 text-xs font-medium text-white shadow-xl">
     </div>
 
+    <script src="./film-engine.js"></script>
     <script>
         const FILTER_CATALOG = [
             { id: 'none', name: 'Không', type: 'none', src: null },
@@ -383,6 +398,8 @@
             usingBgImage: false,
             activeFilter: 'main',
             activeAspect: 'square',
+            activeFilm: 'original',
+            filmAmount: .8,
             scale: 1,
             opacity: 1,
             flipFilter: false,
@@ -439,6 +456,53 @@
             toast.classList.remove('hidden');
             clearTimeout(toastTimer);
             toastTimer = setTimeout(() => toast.classList.add('hidden'), 2600);
+        }
+
+        const filmRenderer = window.FilmEngine ? new FilmEngine.Renderer() : null;
+        const filmPreview = document.getElementById('filmPreview');
+        function getFilmPreset() {
+            return window.FilmEngine?.presets.find(preset => preset.id === state.activeFilm);
+        }
+        function hasFilm() { return Boolean(filmRenderer && state.activeFilm !== 'original' && state.filmAmount > 0); }
+        function updateFilmControls() {
+            if (!filmRenderer) { document.getElementById('filmControls').classList.add('hidden'); return; }
+            const strip = document.getElementById('filmStrip');
+            if (!strip.children.length) FilmEngine.presets.forEach(preset => {
+                const button = document.createElement('button');
+                button.type = 'button'; button.dataset.film = preset.id;
+                button.className = 'shrink-0 min-h-11 px-3 rounded-xl border text-xs font-medium flex items-center gap-2 transition';
+                const swatch = document.createElement('span');
+                swatch.className = 'w-4 h-4 rounded-full'; swatch.style.backgroundColor = preset.swatch;
+                swatch.setAttribute('aria-hidden','true');
+                button.append(swatch,document.createTextNode(preset.name));
+                button.addEventListener('click', () => { state.activeFilm=preset.id; updateFilmControls(); });
+                strip.appendChild(button);
+            });
+            Array.from(strip.children).forEach(button => {
+                const active=button.dataset.film===state.activeFilm;
+                button.setAttribute('aria-pressed',String(active));
+                button.style.backgroundColor=active?'#fafafa':'#18181b';
+                button.style.color=active?'#18181b':'#d4d4d8';
+                button.style.borderColor=active?'#fafafa':'#3f3f46';
+            });
+            document.getElementById('filmDescription').textContent=getFilmPreset().description;
+            document.getElementById('filmAmount').disabled=state.activeFilm==='original';
+            filmPreview.classList.toggle('hidden',!hasFilm());
+        }
+        document.getElementById('filmAmount').addEventListener('input', event => {
+            state.filmAmount=Number(event.target.value)/100;
+            document.getElementById('filmAmountValue').textContent=`${event.target.value}%`;
+            filmPreview.classList.toggle('hidden',!hasFilm());
+        });
+        let lastFilmFrame=0;
+        function updateFilmPreview(time) {
+            const fps=filmRenderer?.gl?24:12;
+            if (!document.hidden && hasFilm() && time-lastFilmFrame>=1000/fps) {
+                lastFilmFrame=time;
+                const ready=renderComposition(filmPreview,filmRenderer.gl?720:384,false);
+                filmPreview.classList.toggle('hidden',!ready);
+            }
+            requestAnimationFrame(updateFilmPreview);
         }
 
         // ==================== VẼ THANH CHỌN FILTER THUMBNAIL MINI ====================
@@ -529,6 +593,7 @@
         }
 
         async function startCamera() {
+            filmPreview.classList.add('hidden');
             stopCamera();
             state.usingBgImage = false;
             bgImage.classList.add('hidden');
@@ -637,7 +702,7 @@
         });
 
         // ==================== CHỤP ẢNH & GHÉP VÀO CANVAS ĐỘ PHÂN GIẢI CAO ====================
-        function renderComposition(canvas, maxLongEdge = 2560) {
+        function renderComposition(canvas, maxLongEdge = 2560, includeMeme = true) {
             // Xác định nguồn nền (video hoặc ảnh tải lên)
             const sourceEl = state.usingBgImage ? bgImage : video;
             const srcW = state.usingBgImage ? bgImage.naturalWidth : video.videoWidth;
@@ -648,6 +713,7 @@
             }
 
             // Xuất đúng tỷ lệ khung ngắm, giữ kích thước chẵn để dùng cho cả video.
+            if (hasFilm() && !filmRenderer.gl && maxLongEdge === 1280) maxLongEdge=512;
             const { width: outW, height: outH } = getCompositionSize(srcW, srcH, maxLongEdge);
             const viewAspect = outW / outH;
 
@@ -681,6 +747,8 @@
             }
             ctx.drawImage(sourceEl, offsetX, offsetY, drawW, drawH);
             ctx.restore();
+            if (hasFilm()) filmRenderer.apply(canvas,ctx,getFilmPreset(),state.filmAmount);
+            if (!includeMeme) return true;
 
             // 2. Vẽ lớp Filter Overlay
             ctx.save();
@@ -833,6 +901,7 @@
             reader.onload = (ev) => {
                 stopCamera();
                 state.usingBgImage = true;
+                filmPreview.classList.add('hidden');
                 bgImage.src = ev.target.result;
                 bgImage.classList.remove('hidden');
                 video.classList.add('hidden');
@@ -938,7 +1007,8 @@
                     cleanupRecording(session);
                     return;
                 }
-                session.stream = recordingCanvas.captureStream(30);
+                session.fps=hasFilm() && !filmRenderer.gl?12:30;
+                session.stream = recordingCanvas.captureStream(session.fps);
                 session.microphone?.getAudioTracks().forEach(track => session.stream.addTrack(track));
                 const types = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
                 const mimeType = types.find(type => MediaRecorder.isTypeSupported?.(type));
@@ -980,7 +1050,7 @@
                 const drawFrame = time => {
                     if (session.stopping) return;
                     try {
-                        if (time - lastFrame >= 1000 / 30) {
+                        if (time - lastFrame >= 1000 / session.fps) {
                             if (!renderComposition(recordingCanvas, 1280)) throw new Error('missing-source');
                             lastFrame = time;
                         }
@@ -1098,6 +1168,8 @@
         window.addEventListener('load', () => {
             updateAspectDisplay();
             updateOverlayDisplay();
+            updateFilmControls();
+            requestAnimationFrame(updateFilmPreview);
             startCamera();
         });
     </script>
