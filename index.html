@@ -23,6 +23,17 @@
             height: 100dvh;
             width: 100vw;
         }
+        .camera-stage {
+            container-type: size;
+            min-height: 0;
+        }
+        #viewfinder {
+            position: relative;
+            width: min(100cqw, 56.25cqh);
+            aspect-ratio: 9 / 16;
+            overflow: hidden;
+            flex-shrink: 0;
+        }
         /* Thanh cuộn ẩn cho danh sách filter */
         .no-scrollbar::-webkit-scrollbar {
             display: none;
@@ -121,30 +132,35 @@
     </header>
 
     <!-- Khu vực khung ngắm Camera (Viewfinder) -->
-    <main class="relative flex-1 flex items-center justify-center overflow-hidden bg-zinc-950">
-        <!-- Video stream trực tiếp từ WebRTC -->
-        <video id="cameraVideo" autoplay playsinline muted
-            class="absolute inset-0 w-full h-full object-cover transition-transform duration-150"></video>
+    <main class="camera-stage relative flex-1 flex items-center justify-center overflow-hidden bg-zinc-950">
+        <div id="viewfinder" aria-label="Khung ảnh dọc 9:16">
+            <!-- Video stream trực tiếp từ WebRTC -->
+            <video id="cameraVideo" autoplay playsinline muted
+                class="absolute inset-0 w-full h-full object-cover transition-transform duration-150"></video>
 
-        <!-- Ảnh nền tải lên (fallback khi không có camera hoặc người dùng chọn ảnh) -->
-        <img id="bgImage" alt="Ảnh nền" class="hidden absolute inset-0 w-full h-full object-cover transition-transform duration-150" />
+            <!-- Ảnh nền tải lên (fallback khi không có camera hoặc người dùng chọn ảnh) -->
+            <img id="bgImage" alt="Ảnh nền" class="hidden absolute inset-0 w-full h-full object-cover transition-transform duration-150" />
 
-        <!-- Lớp phủ Filter Overlay hiển thị trực tiếp -->
-        <div id="overlayLayer" class="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden">
-            <img id="overlayPreviewImg" alt="Filter Overlay" class="w-full h-full object-contain origin-center transition-opacity duration-75" />
-            <!-- Lớp chữ meme cho chế độ Viền Meme -->
-            <div id="memeTextOverlay" class="hidden absolute inset-0 flex flex-col justify-between items-center py-8 px-4 text-center">
-                <div id="memeTopText" class="meme-font text-3xl sm:text-5xl text-white font-black break-words max-w-full">
-                    KHI BẠN PHÁT HIỆN
-                </div>
-                <div id="memeBottomText" class="meme-font text-3xl sm:text-5xl text-white font-black break-words max-w-full">
-                    GÓC CHỤP NÀY QUÁ CHẤT
+            <!-- Lớp phủ Filter Overlay hiển thị trực tiếp -->
+            <div id="overlayLayer" class="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden">
+                <img id="overlayPreviewImg" alt="Filter Overlay" class="w-full h-full object-contain origin-center transition-opacity duration-75" />
+                <!-- Lớp chữ meme cho chế độ Viền Meme -->
+                <div id="memeTextOverlay" class="hidden absolute inset-0 flex flex-col justify-between items-center py-8 px-4 text-center">
+                    <div id="memeTopText" class="meme-font text-3xl sm:text-5xl text-white font-black break-words max-w-full">
+                        KHI BẠN PHÁT HIỆN
+                    </div>
+                    <div id="memeBottomText" class="meme-font text-3xl sm:text-5xl text-white font-black break-words max-w-full">
+                        GÓC CHỤP NÀY QUÁ CHẤT
+                    </div>
                 </div>
             </div>
+
+            <!-- Lớp chớp flash khi chụp -->
+            <div id="flashOverlay" class="pointer-events-none hidden absolute inset-0 bg-white z-30"></div>
         </div>
 
         <!-- Thông báo lỗi / chưa cấp quyền camera -->
-        <div id="cameraNotice" class="hidden relative z-10 max-w-xs mx-4 p-5 rounded-3xl bg-zinc-900/95 border border-white/10 text-center shadow-2xl backdrop-blur-md">
+        <div id="cameraNotice" class="hidden absolute z-10 max-w-xs mx-4 p-5 rounded-3xl bg-zinc-900/95 border border-white/10 text-center shadow-2xl backdrop-blur-md">
             <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-red-500/15 text-red-400 flex items-center justify-center">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
@@ -168,7 +184,15 @@
         <div id="controlsPanel" class="hidden absolute bottom-3 left-3 right-3 sm:left-auto sm:right-4 sm:w-80 z-20 p-4 rounded-3xl bg-zinc-900/90 border border-white/10 backdrop-blur-xl shadow-2xl">
             <div class="flex items-center justify-between mb-3">
                 <span class="text-xs font-semibold text-zinc-200 uppercase tracking-wider">Tùy chỉnh filter</span>
-                <button id="btnResetOverlay" type="button" class="text-[11px] text-zinc-400 hover:text-white transition">Đặt lại</button>
+                <div class="flex items-center gap-2">
+                    <button id="btnResetOverlay" type="button" class="text-[11px] text-zinc-400 hover:text-white transition">Đặt lại</button>
+                    <button id="btnCloseControls" type="button" title="Đóng tùy chỉnh filter" aria-label="Đóng tùy chỉnh filter"
+                        class="p-2.5 rounded-full text-zinc-400 hover:bg-zinc-800 hover:text-white transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
+                        <svg class="w-5 h-5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18" />
+                        </svg>
+                    </button>
+                </div>
             </div>
 
             <!-- Kích thước (Scale) -->
@@ -225,8 +249,6 @@
             </div>
         </div>
 
-        <!-- Lớp chớp flash khi chụp -->
-        <div id="flashOverlay" class="pointer-events-none hidden absolute inset-0 bg-white z-30"></div>
     </main>
 
     <!-- Thanh điều khiển phía dưới -->
@@ -305,279 +327,9 @@
     </div>
 
     <script>
-        /**
-         * SVG chuẩn phong cách meme "Two Soyjaks Pointing" sát hình mẫu:
-         * - Ông bên trái (gần hơn, mặt to góc dưới trái): đầu trọc, 3 nếp nhăn ngang rõ trên trán,
-         *   lông mày hơi cau, kính gọng vuông đen ôm sát mắt tròn có con ngươi đen, mũi to dọc giữa,
-         *   miệng há chữ O đen, râu quai nón/râu cằm lởm chởm nét gạch chéo nhỏ màu đen.
-         * - Ông bên phải (đứng lùi lại phía phải): đầu trọc, nếp nhăn trán, không đeo kính,
-         *   mắt trợn tròn nhìn chếch, cánh tay trái vươn dài chỉ thẳng sang trái về phía khoảng trống giữa camera,
-         *   miệng há chữ O đen, râu lởm chởm, thân trên màu trắng viền đen đậm.
-         */
-        const SOYJAKS_SVG = `
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 900" width="1000" height="900">
-            <g stroke="#0e0e0e" stroke-linecap="round" stroke-linejoin="round">
-                <!-- ================= ÔNG BÊN TRÁI (MẶT TO, ĐEO KÍNH VUÔNG) ================= -->
-                <g id="soyjaks-left">
-                    <!-- Vai & Đầu trắng viền đen -->
-                    <path d="M -25,920 L -25,395 C -12,295 45,235 135,230 C 230,225 305,280 330,368 C 350,435 360,520 352,625 C 344,745 312,845 275,920 Z" fill="#ffffff" stroke-width="7"/>
-                    <!-- 3 nếp nhăn ngang rõ trên trán -->
-                    <path d="M 48,308 Q 138,286 248,314" fill="none" stroke-width="5"/>
-                    <path d="M 65,338 Q 142,320 232,344" fill="none" stroke-width="4.5"/>
-                    <path d="M 86,366 Q 146,352 214,370" fill="none" stroke-width="4"/>
-                    <!-- Lông mày hơi cau -->
-                    <path d="M 20,418 Q 75,392 128,422" fill="none" stroke-width="6.5"/>
-                    <path d="M 188,424 Q 245,392 298,418" fill="none" stroke-width="6.5"/>
-                    <!-- Kính gọng vuông màu đen ôm sát mắt -->
-                    <path d="M -10,464 L 14,458 M 136,482 Q 162,470 188,482 M 310,472 L 336,464" fill="none" stroke-width="9"/>
-                    <path d="M 14,450 C 14,436 130,436 136,452 C 140,486 132,528 74,530 C 18,532 12,486 14,450 Z" fill="#ffffff" fill-opacity="0.22" stroke-width="8.5"/>
-                    <path d="M 188,452 C 194,436 306,436 310,452 C 314,488 302,530 248,530 C 192,530 184,488 188,452 Z" fill="#ffffff" fill-opacity="0.22" stroke-width="8.5"/>
-                    <!-- Mắt tròn có con ngươi đen -->
-                    <ellipse cx="75" cy="485" rx="22" ry="18" fill="#ffffff" stroke-width="4.5"/>
-                    <circle cx="80" cy="486" r="10" fill="#0e0e0e" stroke="none"/>
-                    <circle cx="84" cy="482" r="3" fill="#ffffff" stroke="none"/>
-                    <ellipse cx="248" cy="485" rx="22" ry="18" fill="#ffffff" stroke-width="4.5"/>
-                    <circle cx="253" cy="486" r="10" fill="#0e0e0e" stroke="none"/>
-                    <circle cx="257" cy="482" r="3" fill="#ffffff" stroke="none"/>
-                    <!-- Nếp bọng mắt dưới kính -->
-                    <path d="M 48,518 Q 76,528 104,518" fill="none" stroke-width="3.5"/>
-                    <path d="M 222,518 Q 250,528 278,518" fill="none" stroke-width="3.5"/>
-                    <!-- Mũi to dọc giữa -->
-                    <path d="M 142,510 C 130,565 118,598 118,620 C 118,642 142,648 164,648 C 186,648 206,640 202,616 C 198,594 185,562 174,512" fill="#ffffff" stroke-width="5.5"/>
-                    <!-- Rãnh má -->
-                    <path d="M 92,598 Q 52,668 48,742" fill="none" stroke-width="4.5"/>
-                    <path d="M 230,602 Q 268,668 270,740" fill="none" stroke-width="4.5"/>
-                    <!-- Miệng há to hình chữ O màu đen -->
-                    <path d="M 118,698 C 136,680 192,680 212,708 C 228,734 228,808 208,844 C 188,876 126,874 110,838 C 92,796 96,718 118,698 Z" fill="#0a0a0a" stroke-width="6.5"/>
-                    <path d="M 122,824 Q 162,802 204,824" fill="none" stroke="#383838" stroke-width="6"/>
-                    <!-- Râu quai nón / râu cằm lởm chởm nét gạch chéo nhỏ màu đen -->
-                    <g stroke-width="3.2">
-                        <path d="M 18,650 L 26,680 M 32,684 L 38,716 M 46,722 L 50,752 M 58,762 L 62,792 M 70,796 L 76,828 M 86,832 L 92,864"/>
-                        <path d="M 102,852 L 108,882 M 120,866 L 124,896 M 142,870 L 142,902 M 164,870 L 162,900 M 186,866 L 182,896 M 208,856 L 202,886"/>
-                        <path d="M 228,838 L 222,868 M 248,812 L 240,842 M 266,784 L 258,814 M 282,752 L 274,782 M 298,718 L 290,748 M 312,682 L 304,712"/>
-                        <path d="M 8,708 L 16,736 M 24,742 L 30,772 M 40,782 L 46,812 M 56,822 L 62,852 M 76,858 L 80,886"/>
-                        <path d="M 294,768 L 286,798 M 276,808 L 268,838 M 256,844 L 248,874 M 234,872 L 226,900"/>
-                        <path d="M 14,612 L 20,636 M 322,632 L 314,660 M 334,668 L 326,696"/>
-                    </g>
-                    <!-- Đường vai -->
-                    <path d="M -10,878 Q 145,922 292,880" fill="none" stroke-width="5.5"/>
-                </g>
-
-                <!-- ================= ÔNG BÊN PHẢI (ĐỨNG LÙI LẠI, CHỈ TAY SANG TRÁI) ================= -->
-                <g id="soyjaks-right">
-                    <!-- Thân trắng viền đen + Cánh tay vươn dài chỉ thẳng sang trái -->
-                    <path d="M 1020,920 L 1020,395 C 1020,342 1004,296 972,258 C 956,178 892,136 822,140 C 750,144 692,198 680,268 C 676,292 676,312 680,330 L 622,356 C 608,334 584,322 558,330 C 544,335 538,348 545,358 L 584,368 C 568,380 572,400 594,404 L 676,406 C 670,450 676,506 702,552 C 734,612 782,650 812,704 L 784,920 Z" fill="#ffffff" stroke-width="7"/>
-                    <!-- Chi tiết ngón trỏ chỉ thẳng vào khoảng trống giữa camera -->
-                    <path d="M 556,348 L 588,355 M 586,374 L 618,374 M 594,392 L 628,390" fill="none" stroke-width="5"/>
-                    <path d="M 686,326 C 694,358 696,392 684,424" fill="none" stroke-width="5"/>
-                    <!-- Nếp nhăn trán -->
-                    <path d="M 730,206 Q 814,184 902,210" fill="none" stroke-width="4.5"/>
-                    <path d="M 744,232 Q 814,212 886,234" fill="none" stroke-width="4"/>
-                    <path d="M 762,256 Q 814,242 868,258" fill="none" stroke-width="3.5"/>
-                    <!-- Lông mày -->
-                    <path d="M 712,292 Q 752,268 788,296" fill="none" stroke-width="6"/>
-                    <path d="M 844,296 Q 882,268 924,292" fill="none" stroke-width="6"/>
-                    <!-- Mắt trợn tròn nhìn chếch -->
-                    <ellipse cx="754" cy="316" rx="19" ry="15" fill="#ffffff" stroke-width="4"/>
-                    <circle cx="748" cy="316" r="9" fill="#0e0e0e" stroke="none"/>
-                    <circle cx="745" cy="312" r="2.8" fill="#ffffff" stroke="none"/>
-                    <ellipse cx="882" cy="316" rx="19" ry="15" fill="#ffffff" stroke-width="4"/>
-                    <circle cx="876" cy="316" r="9" fill="#0e0e0e" stroke="none"/>
-                    <circle cx="873" cy="312" r="2.8" fill="#ffffff" stroke="none"/>
-                    <!-- Nếp bọng mắt -->
-                    <path d="M 728,340 Q 754,350 780,340" fill="none" stroke-width="3.5"/>
-                    <path d="M 856,340 Q 882,350 908,340" fill="none" stroke-width="3.5"/>
-                    <!-- Mũi -->
-                    <path d="M 800,328 C 788,368 780,388 780,404 C 780,420 798,424 816,424 C 834,424 848,418 846,400 C 844,384 832,364 824,330" fill="#ffffff" stroke-width="5"/>
-                    <!-- Rãnh má -->
-                    <path d="M 762,394 Q 732,442 730,488" fill="none" stroke-width="4"/>
-                    <path d="M 866,396 Q 898,442 900,490" fill="none" stroke-width="4"/>
-                    <!-- Miệng há to hình chữ O đen -->
-                    <path d="M 774,446 C 794,430 842,430 860,452 C 876,474 878,530 858,558 C 838,586 786,584 770,554 C 754,520 756,466 774,446 Z" fill="#0a0a0a" stroke-width="6.5"/>
-                    <!-- Râu cằm & râu má lởm chởm -->
-                    <g stroke-width="3.2">
-                        <path d="M 702,452 L 708,478 M 716,484 L 722,510 M 730,516 L 736,542 M 744,544 L 750,570 M 760,572 L 766,598"/>
-                        <path d="M 778,586 L 782,612 M 798,594 L 800,620 M 820,596 L 820,622 M 840,592 L 838,618 M 860,584 L 856,610"/>
-                        <path d="M 880,568 L 874,594 M 898,546 L 890,572 M 914,522 L 906,548 M 928,494 L 920,520 M 942,466 L 934,492 M 956,438 L 948,464"/>
-                        <path d="M 724,528 L 730,554 M 740,560 L 746,586 M 902,566 L 894,592 M 884,586 L 876,612"/>
-                    </g>
-                    <!-- Vai / Đường nét cơ thể -->
-                    <path d="M 812,622 Q 824,656 812,704" fill="none" stroke-width="5"/>
-                    <path d="M 964,258 Q 980,362 974,478" fill="none" stroke-width="4.5"/>
-                </g>
-            </g>
-        </svg>`;
-
-        /**
-         * Mèo Há Mồm (Shocked Cat): Hai chú mèo meme ở hai góc dưới với mắt tròn xoe, miệng há chữ O, tai nhọn.
-         */
-        const CAT_SHOCKED_SVG = `
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 900" width="1000" height="900">
-            <g stroke="#111111" stroke-linecap="round" stroke-linejoin="round">
-                <!-- Mèo trái -->
-                <g transform="translate(-10, 420)">
-                    <path d="M 20,500 C 10,330 22,220 45,160 L 38,30 L 135,112 Q 195,95 255,112 L 348,26 L 336,162 C 365,230 375,340 362,500 Z" fill="#ffffff" stroke-width="7"/>
-                    <path d="M 56,64 L 116,118 L 62,148 Z" fill="#ffb6c1" stroke-width="4"/>
-                    <path d="M 326,62 L 268,118 L 320,148 Z" fill="#ffb6c1" stroke-width="4"/>
-                    <!-- Mắt tròn xoe -->
-                    <circle cx="128" cy="222" r="34" fill="#111111" stroke-width="3"/>
-                    <circle cx="118" cy="210" r="10" fill="#ffffff" stroke="none"/>
-                    <circle cx="138" cy="232" r="4" fill="#ffffff" stroke="none"/>
-                    <circle cx="258" cy="222" r="34" fill="#111111" stroke-width="3"/>
-                    <circle cx="248" cy="210" r="10" fill="#ffffff" stroke="none"/>
-                    <circle cx="268" cy="232" r="4" fill="#ffffff" stroke="none"/>
-                    <!-- Mũi hồng -->
-                    <path d="M 180,264 L 208,264 L 194,280 Z" fill="#ff8da1" stroke-width="3.5"/>
-                    <!-- Miệng há chữ O -->
-                    <ellipse cx="194" cy="340" rx="46" ry="56" fill="#0d0d0d" stroke-width="6"/>
-                    <path d="M 164,376 Q 194,358 224,376" fill="none" stroke="#ff6b81" stroke-width="6"/>
-                    <!-- Ria mép -->
-                    <path d="M 92,272 L 16,256 M 88,292 L 12,298 M 96,312 L 22,334" fill="none" stroke-width="4.5"/>
-                    <path d="M 294,272 L 368,256 M 298,292 L 374,298 M 290,312 L 364,334" fill="none" stroke-width="4.5"/>
-                </g>
-                <!-- Mèo phải -->
-                <g transform="translate(640, 440) scale(0.95)">
-                    <path d="M 20,500 C 10,330 22,220 45,160 L 38,30 L 135,112 Q 195,95 255,112 L 348,26 L 336,162 C 365,230 375,340 362,500 Z" fill="#fff8eb" stroke-width="7"/>
-                    <path d="M 56,64 L 116,118 L 62,148 Z" fill="#ffb6c1" stroke-width="4"/>
-                    <path d="M 326,62 L 268,118 L 320,148 Z" fill="#ffb6c1" stroke-width="4"/>
-                    <!-- Mắt tròn xoe -->
-                    <circle cx="128" cy="222" r="34" fill="#111111" stroke-width="3"/>
-                    <circle cx="118" cy="210" r="10" fill="#ffffff" stroke="none"/>
-                    <circle cx="258" cy="222" r="34" fill="#111111" stroke-width="3"/>
-                    <circle cx="248" cy="210" r="10" fill="#ffffff" stroke="none"/>
-                    <!-- Mũi & Miệng há chữ O -->
-                    <path d="M 180,264 L 208,264 L 194,280 Z" fill="#ff8da1" stroke-width="3.5"/>
-                    <ellipse cx="194" cy="340" rx="44" ry="52" fill="#0d0d0d" stroke-width="6"/>
-                    <!-- Ria mép -->
-                    <path d="M 92,272 L 16,256 M 88,292 L 12,298 M 96,312 L 22,334" fill="none" stroke-width="4.5"/>
-                    <path d="M 294,272 L 368,256 M 298,292 L 374,298 M 290,312 L 364,334" fill="none" stroke-width="4.5"/>
-                </g>
-            </g>
-        </svg>`;
-
-        /**
-         * Mèo Chỉ Tay (Pointing Cat): Mèo trắng góc phải giơ chân trước chỉ thẳng vào giữa màn hình,
-         * kèm một chú mèo góc trái nhìn sang.
-         */
-        const CAT_POINTING_SVG = `
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 900" width="1000" height="900">
-            <g stroke="#111111" stroke-linecap="round" stroke-linejoin="round">
-                <!-- Mèo trái nhìn sang phải -->
-                <g transform="translate(-20, 460)">
-                    <path d="M 0,460 L 0,210 L 32,75 L 122,148 Q 185,130 242,150 L 320,66 L 312,208 C 335,280 330,380 300,460 Z" fill="#ffffff" stroke-width="7"/>
-                    <path d="M 46,112 L 106,158 L 54,186 Z" fill="#ffb6c1" stroke-width="4"/>
-                    <path d="M 298,104 L 246,156 L 296,184 Z" fill="#ffb6c1" stroke-width="4"/>
-                    <!-- Mắt nhìn chếch sang phải -->
-                    <ellipse cx="140" cy="240" rx="22" ry="18" fill="#ffffff" stroke-width="4"/>
-                    <circle cx="148" cy="240" r="10" fill="#111111" stroke="none"/>
-                    <ellipse cx="250" cy="240" rx="22" ry="18" fill="#ffffff" stroke-width="4"/>
-                    <circle cx="258" cy="240" r="10" fill="#111111" stroke="none"/>
-                    <!-- Mũi & Miệng cười bựa -->
-                    <path d="M 188,274 L 214,274 L 201,288 Z" fill="#ff8da1" stroke-width="3.5"/>
-                    <path d="M 176,304 Q 201,326 226,304" fill="none" stroke-width="5"/>
-                    <path d="M 110,278 L 40,264 M 108,298 L 36,302 M 280,278 L 348,266 M 282,298 L 350,304" fill="none" stroke-width="4"/>
-                </g>
-                <!-- Mèo phải giơ chân chỉ thẳng vào giữa -->
-                <g>
-                    <path d="M 1020,920 L 1020,420 L 986,280 L 892,350 Q 825,335 765,356 L 690,275 L 700,415 C 675,460 660,485 628,495 L 520,470 C 495,464 480,486 492,506 C 502,522 528,526 552,526 L 668,546 C 680,620 715,740 735,920 Z" fill="#ffffff" stroke-width="7"/>
-                    <!-- Đệm chân hồng ở bàn tay chỉ -->
-                    <ellipse cx="520" cy="498" rx="14" ry="10" fill="#ffb6c1" stroke="none"/>
-                    <path d="M 526,482 L 548,488 M 522,510 L 546,512" fill="none" stroke-width="4"/>
-                    <!-- Tai hồng -->
-                    <path d="M 712,316 L 766,364 L 716,392 Z" fill="#ffb6c1" stroke-width="4"/>
-                    <path d="M 964,316 L 910,364 L 960,394 Z" fill="#ffb6c1" stroke-width="4"/>
-                    <!-- Mắt tròn to -->
-                    <ellipse cx="770" cy="442" rx="24" ry="20" fill="#111111" stroke-width="2"/>
-                    <circle cx="762" cy="436" r="6" fill="#ffffff" stroke="none"/>
-                    <ellipse cx="892" cy="442" rx="24" ry="20" fill="#111111" stroke-width="2"/>
-                    <circle cx="884" cy="436" r="6" fill="#ffffff" stroke="none"/>
-                    <!-- Mũi & Miệng há ngạc nhiên -->
-                    <path d="M 818,476 L 844,476 L 831,490 Z" fill="#ff8da1" stroke-width="3.5"/>
-                    <ellipse cx="831" cy="534" rx="28" ry="34" fill="#111111" stroke-width="5"/>
-                    <path d="M 730,484 L 660,472 M 730,502 L 660,508 M 926,484 L 994,472 M 926,502 L 996,508" fill="none" stroke-width="4"/>
-                </g>
-            </g>
-        </svg>`;
-
-        /**
-         * Tai Mèo (Cute Cat Ears): Đeo trực tiếp lên đầu khi chụp selfie.
-         */
-        const CAT_EARS_SVG = `
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 900" width="1000" height="900">
-            <g stroke="#111111" stroke-linecap="round" stroke-linejoin="round">
-                <!-- Tai trái -->
-                <path d="M 225,290 L 185,55 L 405,215 Z" fill="#ffffff" stroke-width="10"/>
-                <path d="M 248,255 L 222,115 L 360,218 Z" fill="#ffa6c1" stroke-width="5"/>
-                <!-- Tai phải -->
-                <path d="M 775,290 L 815,55 L 595,215 Z" fill="#ffffff" stroke-width="10"/>
-                <path d="M 752,255 L 778,115 L 640,218 Z" fill="#ffa6c1" stroke-width="5"/>
-                <!-- Mũi mèo hồng ở giữa mặt -->
-                <path d="M 465,495 Q 500,480 535,495 Q 525,532 500,542 Q 475,532 465,495 Z" fill="#ff8da1" stroke-width="6"/>
-                <path d="M 500,542 L 500,564 M 500,564 Q 465,595 435,568 M 500,564 Q 535,595 565,568" fill="none" stroke-width="6"/>
-                <!-- Ria mép hai bên -->
-                <path d="M 385,510 L 245,480 M 380,542 L 235,546 M 388,574 L 255,612" fill="none" stroke="#ffffff" stroke-width="12"/>
-                <path d="M 385,510 L 245,480 M 380,542 L 235,546 M 388,574 L 255,612" fill="none" stroke="#111111" stroke-width="5.5"/>
-                <path d="M 615,510 L 755,480 M 620,542 L 765,546 M 612,574 L 745,612" fill="none" stroke="#ffffff" stroke-width="12"/>
-                <path d="M 615,510 L 755,480 M 620,542 L 765,546 M 612,574 L 745,612" fill="none" stroke="#111111" stroke-width="5.5"/>
-                <!-- Má hồng -->
-                <ellipse cx="355" cy="545" rx="42" ry="22" fill="#ff9eb5" fill-opacity="0.65" stroke="none"/>
-                <ellipse cx="645" cy="545" rx="42" ry="22" fill="#ff9eb5" fill-opacity="0.65" stroke="none"/>
-            </g>
-        </svg>`;
-
-        /**
-         * Mèo Bựa (Crying/Smug Cat): Mèo mắt long lanh rưng rưng nước mắt ở hai góc dưới.
-         */
-        const CAT_SMUG_SVG = `
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 900" width="1000" height="900">
-            <g stroke="#111111" stroke-linecap="round" stroke-linejoin="round">
-                <!-- Mèo khóc rưng rưng (trái) -->
-                <g transform="translate(-15, 450)">
-                    <path d="M 20,470 C 12,310 24,210 48,150 L 38,32 L 136,112 Q 195,96 254,112 L 344,30 L 332,155 C 360,220 370,320 358,470 Z" fill="#f5f5f5" stroke-width="7"/>
-                    <path d="M 56,64 L 116,118 L 62,148 Z" fill="#ffb6c1" stroke-width="4"/>
-                    <path d="M 322,62 L 266,118 L 318,148 Z" fill="#ffb6c1" stroke-width="4"/>
-                    <!-- Mắt long lanh rưng rưng nước mắt -->
-                    <circle cx="132" cy="222" r="36" fill="#111111" stroke-width="3"/>
-                    <circle cx="118" cy="208" r="14" fill="#ffffff" stroke="none"/>
-                    <circle cx="148" cy="236" r="8" fill="#ffffff" stroke="none"/>
-                    <path d="M 96,238 Q 132,272 168,238" fill="none" stroke="#60d5ff" stroke-width="9"/>
-                    <circle cx="258" cy="222" r="36" fill="#111111" stroke-width="3"/>
-                    <circle cx="244" cy="208" r="14" fill="#ffffff" stroke="none"/>
-                    <circle cx="274" cy="236" r="8" fill="#ffffff" stroke="none"/>
-                    <path d="M 222,238 Q 258,272 294,238" fill="none" stroke="#60d5ff" stroke-width="9"/>
-                    <!-- Giọt nước mắt -->
-                    <path d="M 110,275 C 102,298 118,312 124,296 Z" fill="#60d5ff" stroke="#111111" stroke-width="2.5"/>
-                    <!-- Mũi & Miệng mếu -->
-                    <path d="M 182,268 L 208,268 L 195,282 Z" fill="#ff8da1" stroke-width="3"/>
-                    <path d="M 164,314 Q 195,292 226,314" fill="none" stroke-width="5.5"/>
-                </g>
-                <!-- Mèo cười bựa (phải) -->
-                <g transform="translate(640, 460) scale(0.96)">
-                    <path d="M 20,470 C 12,310 24,210 48,150 L 38,32 L 136,112 Q 195,96 254,112 L 344,30 L 332,155 C 360,220 370,320 358,470 Z" fill="#ffffff" stroke-width="7"/>
-                    <path d="M 56,64 L 116,118 L 62,148 Z" fill="#ffb6c1" stroke-width="4"/>
-                    <path d="M 322,62 L 266,118 L 318,148 Z" fill="#ffb6c1" stroke-width="4"/>
-                    <!-- Mắt lim dim bựa -->
-                    <path d="M 96,216 L 166,222" fill="none" stroke-width="6.5"/>
-                    <circle cx="132" cy="232" r="14" fill="#111111" stroke="none"/>
-                    <path d="M 222,222 L 292,216" fill="none" stroke-width="6.5"/>
-                    <circle cx="256" cy="232" r="14" fill="#111111" stroke="none"/>
-                    <!-- Mũi & Miệng cười nhếch -->
-                    <path d="M 182,272 L 208,272 L 195,286 Z" fill="#ff8da1" stroke-width="3"/>
-                    <path d="M 148,312 Q 195,332 246,304" fill="none" stroke-width="6"/>
-                    <path d="M 92,278 L 20,264 M 90,298 L 16,302 M 292,278 L 364,264 M 294,298 L 366,302" fill="none" stroke-width="4"/>
-                </g>
-            </g>
-        </svg>`;
-
-        const svgToDataUrl = (svg) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.trim());
-
         const FILTER_CATALOG = [
             { id: 'none', name: 'Không', type: 'none', src: null },
-            { id: 'soyjaks', name: 'Soyjaks', type: 'svg', src: svgToDataUrl(SOYJAKS_SVG) },
-            { id: 'cat_shocked', name: 'Mèo Há Mồm', type: 'svg', src: svgToDataUrl(CAT_SHOCKED_SVG) },
-            { id: 'cat_pointing', name: 'Mèo Chỉ Tay', type: 'svg', src: svgToDataUrl(CAT_POINTING_SVG) },
-            { id: 'cat_ears', name: 'Tai Mèo', type: 'svg', src: svgToDataUrl(CAT_EARS_SVG) },
-            { id: 'cat_smug', name: 'Mèo Bựa', type: 'svg', src: svgToDataUrl(CAT_SMUG_SVG) },
+            { id: 'main', name: 'Meme chính', type: 'image', src: 'assets/main-meme.png' },
             { id: 'custom', name: 'Filter riêng', type: 'custom', src: null }
         ];
 
@@ -587,7 +339,7 @@
             facingMode: 'user',
             mirrorCamera: true,
             usingBgImage: false,
-            activeFilter: 'soyjaks',
+            activeFilter: 'main',
             scale: 1,
             opacity: 1,
             flipFilter: false,
@@ -685,7 +437,7 @@
             memeTextInputs.classList.add('hidden');
             chromaOptions.classList.toggle('hidden', !isCustom);
 
-            if (current.type === 'svg' && current.src) {
+            if (current.type === 'image' && current.src) {
                 overlayPreviewImg.src = current.src;
                 overlayPreviewImg.classList.remove('hidden');
             } else if (isCustom && state.customProcessedUrl) {
@@ -815,22 +567,13 @@
             flashOverlay.classList.add('animate-flash');
             setTimeout(() => flashOverlay.classList.add('hidden'), 360);
 
-            // Tính kích thước canvas đầu ra theo đúng khung hiển thị hiện tại (object-cover)
-            const viewfinder = video.parentElement;
-            const viewW = viewfinder.clientWidth || 720;
-            const viewH = viewfinder.clientHeight || 1280;
-            const viewAspect = viewW / viewH;
+            // Khung ảnh dọc điện thoại 9:16, khớp với khung ngắm (object-cover)
+            const viewAspect = 9 / 16;
             // Nâng độ phân giải để ảnh sắc nét (ưu tiên theo ảnh gốc, tối đa 2560px)
             const naturalLongEdge = Math.max(srcW, srcH);
             const targetLongEdge = Math.min(Math.max(naturalLongEdge, 1920), 2560);
-            let outW, outH;
-            if (viewAspect >= 1) {
-                outW = targetLongEdge;
-                outH = Math.round(targetLongEdge / viewAspect);
-            } else {
-                outH = targetLongEdge;
-                outW = Math.round(targetLongEdge * viewAspect);
-            }
+            const outH = Math.round(targetLongEdge / 16) * 16;
+            const outW = outH * viewAspect;
 
             captureCanvas.width = outW;
             captureCanvas.height = outH;
@@ -930,6 +673,10 @@
         // Bật/tắt bảng chỉnh filter
         document.getElementById('btnToggleControls').addEventListener('click', () => {
             controlsPanel.classList.toggle('hidden');
+        });
+        document.getElementById('btnCloseControls').addEventListener('click', () => {
+            controlsPanel.classList.add('hidden');
+            document.getElementById('btnToggleControls').focus();
         });
 
         // Thử lại camera
