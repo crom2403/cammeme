@@ -1,4 +1,4 @@
-const CACHE = 'cammeme-v2';
+const CACHE = 'cammeme-v3';
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './film-engine.js', './assets/main-meme.png', './assets/icon-192.png', './assets/icon-512.png'];
 
 self.addEventListener('install', event => {

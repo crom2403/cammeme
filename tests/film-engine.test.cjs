@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 require('../film-engine.js');
 const { presets,grade,getLut,sample,Renderer } = global.FilmEngine;
-assert.equal(presets.length,5);
+assert.equal(presets.length,10);
 for(const preset of presets) {
     const lut=getLut(preset);
     assert.equal(lut.length,33**3*4);
@@ -18,7 +18,7 @@ for(const preset of presets) {
         const luminance=color.reduce((sum,v,i) => sum+v*[.2126,.7152,.0722][i],0);
         assert.ok(luminance>=previous-.00001,`${preset.id} gray ramp reverses`);
         previous=luminance;
-        if(preset.id==='silver400') assert.ok(Math.max(...color)-Math.min(...color)<.00001);
+        if(preset.id==='silver400' || preset.id==='memorybw') assert.ok(Math.max(...color)-Math.min(...color)<.00001);
     }
 }
 // CPU fallback keeps alpha and mixes intensity without modifying the original input.
