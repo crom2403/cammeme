@@ -2,7 +2,7 @@
 <html lang="vi" class="dark">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>camerameme — Chụp ảnh filter meme</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -29,10 +29,21 @@
         }
         #viewfinder {
             position: relative;
-            width: min(100cqw, 56.25cqh);
-            aspect-ratio: 9 / 16;
+            width: min(100cqw, var(--frame-height-width, 56.25cqh));
+            aspect-ratio: var(--frame-aspect, 9 / 16);
             overflow: hidden;
             flex-shrink: 0;
+        }
+        #viewfinder { border-radius: 18px; background: #18181b; box-shadow: 0 0 0 1px rgba(255,255,255,.08); }
+        button:focus-visible, label:focus-within, select:focus-visible, input:focus-visible { outline: 2px solid #fcd34d; outline-offset: 3px; }
+        #controlsPanel { max-height: calc(100% - 1.5rem); overflow-y: auto; }
+        @media (max-height: 700px) {
+            header { padding-top: .5rem !important; padding-bottom: .5rem !important; }
+            footer { gap: .5rem !important; padding-top: .5rem !important; padding-bottom: max(.5rem, env(safe-area-inset-bottom)) !important; }
+            .shutter-btn { width: 60px !important; height: 60px !important; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
         }
         /* Thanh cuộn ẩn cho danh sách filter */
         .no-scrollbar::-webkit-scrollbar {
@@ -85,6 +96,8 @@
         .shutter-btn:active {
             transform: scale(0.9);
         }
+        .shutter-btn.recording { border-color: #ef4444; }
+        .shutter-btn.recording > div { background: #ef4444; border-radius: 12px; width: 55%; height: 55%; }
         /* Font Impact cho filter chữ meme cổ điển */
         .meme-font {
             font-family: Impact, 'Arial Black', 'Inter', sans-serif;
@@ -108,21 +121,21 @@
 
         <div class="flex items-center gap-2">
             <!-- Nút bật/tắt lật gương camera -->
-            <button id="btnMirror" type="button" title="Lật gương camera"
+            <button id="btnMirror" type="button" title="Lật gương camera" aria-label="Lật gương camera"
                 class="p-2.5 rounded-full bg-zinc-900/80 border border-white/10 text-white hover:bg-zinc-800 transition active:scale-95">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
                 </svg>
             </button>
             <!-- Nút chuyển camera trước/sau -->
-            <button id="btnSwitchCam" type="button" title="Đổi camera trước/sau"
+            <button id="btnSwitchCam" type="button" title="Đổi camera trước/sau" aria-label="Đổi camera trước/sau"
                 class="p-2.5 rounded-full bg-zinc-900/80 border border-white/10 text-white hover:bg-zinc-800 transition active:scale-95">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                 </svg>
             </button>
             <!-- Nút mở bảng chỉnh nhanh -->
-            <button id="btnToggleControls" type="button" title="Chỉnh filter"
+            <button id="btnToggleControls" type="button" title="Chỉnh meme" aria-label="Chỉnh meme"
                 class="p-2.5 rounded-full bg-zinc-900/80 border border-white/10 text-white hover:bg-zinc-800 transition active:scale-95">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
@@ -183,7 +196,7 @@
         <!-- Bảng chỉnh nhanh Scale / Opacity / Lật ngang / Tách nền -->
         <div id="controlsPanel" class="hidden absolute bottom-3 left-3 right-3 sm:left-auto sm:right-4 sm:w-80 z-20 p-4 rounded-3xl bg-zinc-900/90 border border-white/10 backdrop-blur-xl shadow-2xl">
             <div class="flex items-center justify-between mb-3">
-                <span class="text-xs font-semibold text-zinc-200 uppercase tracking-wider">Tùy chỉnh filter</span>
+                <span class="text-xs font-semibold text-zinc-200 uppercase tracking-wider">Tùy chỉnh meme</span>
                 <div class="flex items-center gap-2">
                     <button id="btnResetOverlay" type="button" class="text-[11px] text-zinc-400 hover:text-white transition">Đặt lại</button>
                     <button id="btnCloseControls" type="button" title="Đóng tùy chỉnh filter" aria-label="Đóng tùy chỉnh filter"
@@ -201,7 +214,7 @@
                     <span class="text-zinc-400">Kích thước</span>
                     <span id="scaleVal" class="font-medium text-white">100%</span>
                 </div>
-                <input id="rangeScale" type="range" min="40" max="180" value="100" class="w-full">
+                <input id="rangeScale" aria-label="Kích thước meme" type="range" min="40" max="180" value="100" class="w-full">
             </div>
 
             <!-- Độ mờ (Opacity) -->
@@ -210,7 +223,7 @@
                     <span class="text-zinc-400">Độ mờ</span>
                     <span id="opacityVal" class="font-medium text-white">100%</span>
                 </div>
-                <input id="rangeOpacity" type="range" min="15" max="100" value="100" class="w-full">
+                <input id="rangeOpacity" aria-label="Độ mờ meme" type="range" min="15" max="100" value="100" class="w-full">
             </div>
 
             <!-- Lật ngang & Tách nền cho filter tự tải -->
@@ -237,7 +250,7 @@
                     <span class="text-zinc-400">Ngưỡng tách (Threshold)</span>
                     <span id="thresholdVal" class="text-white">45</span>
                 </div>
-                <input id="rangeThreshold" type="range" min="10" max="140" value="45" class="w-full">
+                <input id="rangeThreshold" aria-label="Ngưỡng tách nền" type="range" min="10" max="140" value="45" class="w-full">
             </div>
 
             <!-- Ô sửa chữ cho filter Viền Meme -->
@@ -252,11 +265,29 @@
     </main>
 
     <!-- Thanh điều khiển phía dưới -->
-    <footer class="relative z-20 bg-gradient-to-t from-black via-black/95 to-black/70 pt-3 pb-6 px-4 flex flex-col gap-4">
-        <!-- Dải chọn filter nhanh với thumbnail SVG mini -->
-        <div id="filterStrip" class="flex items-center justify-start sm:justify-center gap-2.5 overflow-x-auto no-scrollbar pb-1 px-1">
-            <!-- Các nút filter sẽ được render tự động bằng JavaScript -->
+    <footer class="relative z-20 bg-gradient-to-t from-black via-black/95 to-black/70 pt-3 pb-4 px-4 flex flex-col gap-2">
+        <div class="flex items-center justify-between w-full max-w-md mx-auto gap-3">
+            <label for="selectAspect" class="text-xs font-semibold text-zinc-400">Tỷ lệ khung hình</label>
+            <select id="selectAspect" class="min-h-11 rounded-xl bg-zinc-900 border border-white/15 px-3 text-sm text-white">
+                <option value="portrait">Dọc · 9:16</option>
+                <option value="square">Vuông · 1:1</option>
+                <option value="landscape">Ngang · 16:9</option>
+            </select>
         </div>
+        <section aria-label="Màu film" class="w-full max-w-md mx-auto">
+            <div class="flex items-center justify-between px-1 mb-2">
+                <span class="text-[11px] font-semibold tracking-wider uppercase text-zinc-400">Màu film</span>
+                <span id="filmName" class="text-[11px] text-zinc-300">Gốc</span>
+            </div>
+            <div id="filmStrip" class="flex gap-2 overflow-x-auto no-scrollbar pb-1" role="group" aria-label="Chọn màu film"></div>
+        </section>
+        <section aria-label="Chọn meme" class="w-full max-w-md mx-auto">
+            <div class="flex items-center justify-between px-1 mb-2">
+                <span class="text-[11px] font-semibold tracking-wider uppercase text-zinc-400">Meme</span>
+                <span class="text-[11px] text-zinc-400">Nhấn lại để bỏ chọn</span>
+            </div>
+            <div id="filterStrip" role="group" aria-label="Chọn meme" class="flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-1 px-1"></div>
+        </section>
 
         <!-- Hàng nút chính: Tải ảnh nền | Nút Chụp lớn | Tải filter riêng -->
         <div class="flex items-center justify-between max-w-md w-full mx-auto px-2">
@@ -272,7 +303,7 @@
             <input id="inputBgFile" type="file" accept="image/*" class="hidden">
 
             <!-- Nút Chụp ảnh (Shutter button) -->
-            <button id="btnShutter" type="button" aria-label="Chụp ảnh"
+            <button id="btnShutter" type="button" aria-label="Chạm để chụp ảnh, giữ để quay video" aria-describedby="shutterHint" style="touch-action: none; -webkit-touch-callout: none;"
                 class="shutter-btn w-[76px] h-[76px] rounded-full border-4 border-white p-1 flex items-center justify-center shadow-xl">
                 <div class="w-full h-full rounded-full bg-white"></div>
             </button>
@@ -284,17 +315,18 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
                     </svg>
                 </div>
-                <span class="text-[10px] text-zinc-400 font-medium">Filter riêng</span>
+                <span class="text-[10px] text-zinc-400 font-medium">Meme riêng</span>
             </label>
             <input id="inputFilterFile" type="file" accept="image/*" class="hidden">
         </div>
+        <p id="shutterHint" class="text-center text-[11px] text-zinc-400" role="status" aria-live="polite">Chạm để chụp · Giữ để quay video</p>
     </footer>
 
     <!-- Hộp thoại xem trước ảnh đã chụp -->
     <div id="previewModal" class="hidden fixed inset-0 z-50 bg-black/95 backdrop-blur-md flex flex-col items-center justify-between p-4 sm:p-6">
         <div class="w-full max-w-lg flex items-center justify-between">
             <h2 class="text-sm font-semibold text-white">Xem trước ảnh chụp</h2>
-            <button id="btnCloseModal" type="button" class="p-2 rounded-full bg-zinc-900 text-zinc-300 hover:text-white transition">
+            <button id="btnCloseModal" type="button" aria-label="Đóng xem trước" class="p-2 rounded-full bg-zinc-900 text-zinc-300 hover:text-white transition">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
                 </svg>
@@ -302,6 +334,7 @@
         </div>
 
         <div class="flex-1 w-full max-w-lg flex items-center justify-center my-4 overflow-hidden">
+            <video id="capturedVideo" controls playsinline class="hidden max-h-full max-w-full rounded-2xl border border-white/10 object-contain" aria-label="Video đã quay"></video>
             <img id="capturedImg" alt="Ảnh đã chụp" class="max-h-full max-w-full rounded-2xl border border-white/10 shadow-2xl object-contain" />
         </div>
 
@@ -313,7 +346,7 @@
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                 </svg>
-                Tải ảnh về
+                Lưu / chia sẻ
             </button>
         </div>
     </div>
@@ -333,6 +366,20 @@
             { id: 'custom', name: 'Filter riêng', type: 'custom', src: null }
         ];
 
+        const FILM_PRESETS = [
+            { id: 'original', name: 'Gốc', steps: [], swatch: '#a1a1aa' },
+            { id: 'warm', name: 'Film ấm', steps: [['sepia', .25], ['saturate', 1.2], ['contrast', 1.05]], swatch: '#c9945e' },
+            { id: 'vintage', name: 'Vintage', steps: [['sepia', .4], ['saturate', .7], ['contrast', .9], ['brightness', 1.1]], swatch: '#bca580' },
+            { id: 'cool', name: 'Lạnh', steps: [['sepia', .15], ['hue-rotate', 170], ['saturate', .85], ['contrast', 1.05]], swatch: '#799fae' },
+            { id: 'mono', name: 'Đen trắng', steps: [['grayscale', 1], ['contrast', 1.15]], swatch: '#d4d4d8' }
+        ];
+
+        const ASPECT_RATIOS = {
+            portrait: { width: 9, height: 16, label: 'Dọc 9:16' },
+            square: { width: 1, height: 1, label: 'Vuông 1:1' },
+            landscape: { width: 16, height: 9, label: 'Ngang 16:9' }
+        };
+
         // ==================== TRẠNG THÁI ỨNG DỤNG ====================
         const state = {
             stream: null,
@@ -340,6 +387,8 @@
             mirrorCamera: true,
             usingBgImage: false,
             activeFilter: 'main',
+            activeFilm: 'original',
+            activeAspect: 'portrait',
             scale: 1,
             opacity: 1,
             flipFilter: false,
@@ -374,6 +423,19 @@
         const previewModal = document.getElementById('previewModal');
         const capturedImg = document.getElementById('capturedImg');
         const captureCanvas = document.getElementById('captureCanvas');
+        const capturedVideo = document.getElementById('capturedVideo');
+        let capturedVideoBlob = null;
+        let capturedVideoUrl = null;
+        function clearCapturedVideo() {
+            capturedVideo.pause();
+            capturedVideo.removeAttribute('src');
+            capturedVideo.load();
+            capturedVideo.classList.add('hidden');
+            capturedImg.classList.remove('hidden');
+            capturedVideoBlob = null;
+            if (capturedVideoUrl) URL.revokeObjectURL(capturedVideoUrl);
+            capturedVideoUrl = null;
+        }
         const processCanvas = document.getElementById('processCanvas');
         const toast = document.getElementById('toast');
 
@@ -394,6 +456,8 @@
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.dataset.filter = item.id;
+                btn.setAttribute('aria-pressed', String(active));
+                if (item.id !== 'none') btn.setAttribute('aria-label', active ? `Bỏ chọn ${item.name}` : `Chọn ${item.name}`);
                 btn.className = 'flex flex-col items-center gap-1 shrink-0 transition active:scale-95';
 
                 const thumb = document.createElement('div');
@@ -421,11 +485,90 @@
                 btn.appendChild(thumb);
                 btn.appendChild(label);
                 btn.addEventListener('click', () => {
-                    state.activeFilter = item.id;
+                    state.activeFilter = item.id !== 'none' && active ? 'none' : item.id;
                     updateOverlayDisplay();
                 });
                 filterStrip.appendChild(btn);
             });
+        }
+
+        function getActiveFilm() {
+            return FILM_PRESETS.find(film => film.id === state.activeFilm) || FILM_PRESETS[0];
+        }
+
+        function getFilmFilter(film = getActiveFilm()) {
+            return film.steps.map(([effect, value]) => `${effect}(${value}${effect === 'hue-rotate' ? 'deg' : ''})`).join(' ') || 'none';
+        }
+
+        function updateFilmDisplay() {
+            const film = getActiveFilm();
+            video.style.filter = bgImage.style.filter = getFilmFilter(film);
+            document.getElementById('filmName').textContent = film.name;
+            const strip = document.getElementById('filmStrip');
+            if (!strip.children.length) {
+                FILM_PRESETS.forEach(preset => {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.dataset.film = preset.id;
+                    button.className = 'shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-full border text-xs transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-white';
+                    const swatch = document.createElement('span');
+                    swatch.className = 'w-3 h-3 rounded-full';
+                    swatch.style.backgroundColor = preset.swatch;
+                    swatch.setAttribute('aria-hidden', 'true');
+                    button.append(swatch, document.createTextNode(preset.name));
+                    button.addEventListener('click', () => {
+                        state.activeFilm = preset.id;
+                        updateFilmDisplay();
+                    });
+                    strip.appendChild(button);
+                });
+            }
+            Array.from(strip.children).forEach(button => {
+                const selected = button.dataset.film === film.id;
+                button.setAttribute('aria-pressed', String(selected));
+                button.style.backgroundColor = selected ? '#fafafa' : '#18181b';
+                button.style.color = selected ? '#18181b' : '#d4d4d8';
+                button.style.borderColor = selected ? '#fafafa' : '#3f3f46';
+            });
+        }
+
+        // Dự phòng cho trình duyệt chưa hỗ trợ filter trên canvas.
+        function applyFilmPixels(ctx, width, height, film) {
+            if (!film.steps.length) return;
+            const pixels = ctx.getImageData(0, 0, width, height);
+            const clamp = value => Math.min(255, Math.max(0, value));
+            for (const [effect, value] of film.steps) {
+                const angle = value * Math.PI / 180;
+                const c = Math.cos(angle), s = Math.sin(angle);
+                for (let i = 0; i < pixels.data.length; i += 4) {
+                    const r = pixels.data[i], g = pixels.data[i + 1], b = pixels.data[i + 2];
+                    let red = r, green = g, blue = b;
+                    if (effect === 'brightness') {
+                        red = r * value; green = g * value; blue = b * value;
+                    } else if (effect === 'contrast') {
+                        const offset = 127.5 * (1 - value);
+                        red = r * value + offset; green = g * value + offset; blue = b * value + offset;
+                    } else if (effect === 'sepia') {
+                        red = r * (1 - .607 * value) + g * .769 * value + b * .189 * value;
+                        green = r * .349 * value + g * (1 - .314 * value) + b * .168 * value;
+                        blue = r * .272 * value + g * .534 * value + b * (1 - .869 * value);
+                    } else if (effect === 'saturate' || effect === 'grayscale') {
+                        const saturation = effect === 'grayscale' ? 1 - value : value;
+                        const gray = .2126 * r + .7152 * g + .0722 * b;
+                        red = gray + (r - gray) * saturation;
+                        green = gray + (g - gray) * saturation;
+                        blue = gray + (b - gray) * saturation;
+                    } else if (effect === 'hue-rotate') {
+                        red = r * (.213 + .787 * c - .213 * s) + g * (.715 - .715 * c - .715 * s) + b * (.072 - .072 * c + .928 * s);
+                        green = r * (.213 - .213 * c + .143 * s) + g * (.715 + .285 * c + .140 * s) + b * (.072 - .072 * c - .283 * s);
+                        blue = r * (.213 - .213 * c - .787 * s) + g * (.715 - .715 * c + .715 * s) + b * (.072 + .928 * c + .072 * s);
+                    }
+                    pixels.data[i] = clamp(red);
+                    pixels.data[i + 1] = clamp(green);
+                    pixels.data[i + 2] = clamp(blue);
+                }
+            }
+            ctx.putImageData(pixels, 0, 0);
         }
 
         // ==================== CẬP NHẬT FILTER OVERLAY ====================
@@ -549,35 +692,49 @@
             }
         }
 
+        function getActiveAspect() {
+            return ASPECT_RATIOS[state.activeAspect] || ASPECT_RATIOS.portrait;
+        }
+
+        function updateAspectDisplay() {
+            const aspect = getActiveAspect();
+            const frame = document.getElementById('viewfinder');
+            frame.style.setProperty('--frame-aspect', `${aspect.width} / ${aspect.height}`);
+            frame.style.setProperty('--frame-height-width', `${100 * aspect.width / aspect.height}cqh`);
+            frame.setAttribute('aria-label', `Khung ảnh ${aspect.label}`);
+        }
+
+        function getCompositionSize(srcW, srcH, maxLongEdge = 2560) {
+            const aspect = getActiveAspect();
+            const longUnit = Math.max(aspect.width, aspect.height) * 2;
+            const target = Math.min(Math.max(srcW, srcH, 1920), maxLongEdge);
+            const scale = Math.max(1, Math.floor(target / longUnit)) * 2;
+            return { width: aspect.width * scale, height: aspect.height * scale };
+        }
+
+        document.getElementById('selectAspect').addEventListener('change', event => {
+            state.activeAspect = event.target.value;
+            updateAspectDisplay();
+        });
+
         // ==================== CHỤP ẢNH & GHÉP VÀO CANVAS ĐỘ PHÂN GIẢI CAO ====================
-        function capturePhoto() {
+        function renderComposition(canvas, maxLongEdge = 2560) {
             // Xác định nguồn nền (video hoặc ảnh tải lên)
             const sourceEl = state.usingBgImage ? bgImage : video;
             const srcW = state.usingBgImage ? bgImage.naturalWidth : video.videoWidth;
             const srcH = state.usingBgImage ? bgImage.naturalHeight : video.videoHeight;
 
             if (!srcW || !srcH) {
-                showToast('Chưa có camera hoặc ảnh nền để chụp!');
-                return;
+                return false;
             }
 
-            // Hiệu ứng flash
-            flashOverlay.classList.remove('hidden', 'animate-flash');
-            void flashOverlay.offsetWidth;
-            flashOverlay.classList.add('animate-flash');
-            setTimeout(() => flashOverlay.classList.add('hidden'), 360);
+            // Xuất đúng tỷ lệ khung ngắm, giữ kích thước chẵn để dùng cho cả video.
+            const { width: outW, height: outH } = getCompositionSize(srcW, srcH, maxLongEdge);
+            const viewAspect = outW / outH;
 
-            // Khung ảnh dọc điện thoại 9:16, khớp với khung ngắm (object-cover)
-            const viewAspect = 9 / 16;
-            // Nâng độ phân giải để ảnh sắc nét (ưu tiên theo ảnh gốc, tối đa 2560px)
-            const naturalLongEdge = Math.max(srcW, srcH);
-            const targetLongEdge = Math.min(Math.max(naturalLongEdge, 1920), 2560);
-            const outH = Math.round(targetLongEdge / 16) * 16;
-            const outW = outH * viewAspect;
-
-            captureCanvas.width = outW;
-            captureCanvas.height = outH;
-            const ctx = captureCanvas.getContext('2d');
+            if (canvas.width !== outW) canvas.width = outW;
+            if (canvas.height !== outH) canvas.height = outH;
+            const ctx = canvas.getContext('2d');
             ctx.imageSmoothingEnabled = true;
             ctx.imageSmoothingQuality = 'high';
             ctx.clearRect(0, 0, outW, outH);
@@ -598,6 +755,9 @@
             }
 
             ctx.save();
+            const film = getActiveFilm();
+            const supportsCanvasFilter = 'filter' in ctx;
+            if (supportsCanvasFilter) ctx.filter = getFilmFilter(film);
             const shouldMirror = state.facingMode === 'user' && state.mirrorCamera && !state.usingBgImage;
             if (shouldMirror) {
                 ctx.translate(outW, 0);
@@ -605,6 +765,7 @@
             }
             ctx.drawImage(sourceEl, offsetX, offsetY, drawW, drawH);
             ctx.restore();
+            if (!supportsCanvasFilter) applyFilmPixels(ctx, outW, outH, film);
 
             // 2. Vẽ lớp Filter Overlay
             ctx.save();
@@ -627,7 +788,19 @@
             }
             ctx.restore();
 
-            // 3. Hiển thị modal xem trước
+            return true;
+        }
+
+        function capturePhoto() {
+            if (!renderComposition(captureCanvas)) {
+                showToast('Chưa có camera hoặc ảnh nền để chụp!');
+                return;
+            }
+            flashOverlay.classList.remove('hidden', 'animate-flash');
+            void flashOverlay.offsetWidth;
+            flashOverlay.classList.add('animate-flash');
+            setTimeout(() => flashOverlay.classList.add('hidden'), 360);
+            clearCapturedVideo();
             capturedImg.src = captureCanvas.toDataURL('image/png');
             previewModal.classList.remove('hidden');
         }
@@ -786,30 +959,225 @@
             processCustomFilterImage();
         });
 
-        // Nút chụp ảnh
-        document.getElementById('btnShutter').addEventListener('click', capturePhoto);
+        const shutter = document.getElementById('btnShutter');
+        const shutterHint = document.getElementById('shutterHint');
+        const recordingCanvas = document.createElement('canvas');
+        let shutterPress = null;
+        let recordingSession = null;
+        let lastShutterGesture = 0;
+
+        function setRecordingControls(disabled) {
+            if (disabled) {
+                recordingSession.controls = Array.from(document.querySelectorAll('header button, header select, footer button, footer input, footer select, #controlsPanel button, #controlsPanel input, #controlsPanel select'))
+                    .filter(control => control !== shutter && !control.disabled);
+                recordingSession.controls.forEach(control => { control.disabled = true; });
+            } else {
+                recordingSession?.controls?.forEach(control => { control.disabled = false; });
+            }
+        }
+
+        function finishRecording() {
+            const session = recordingSession;
+            if (!session || session.stopping) return;
+            session.stopping = true;
+            cancelAnimationFrame(session.frame);
+            clearInterval(session.timer);
+            if (session.recorder && session.recorder.state !== 'inactive') session.recorder.stop();
+            else cleanupRecording(session);
+        }
+
+        function cleanupRecording(session) {
+            session.stream?.getTracks().forEach(track => track.stop());
+            session.microphone?.getTracks().forEach(track => track.stop());
+            cancelAnimationFrame(session.frame);
+            clearInterval(session.timer);
+            if (recordingSession === session) {
+                setRecordingControls(false);
+                recordingSession = null;
+                shutter.classList.remove('recording');
+                shutter.setAttribute('aria-label', 'Chạm để chụp ảnh, giữ để quay video');
+                shutterHint.textContent = 'Chạm để chụp · Giữ để quay video';
+            }
+        }
+
+        async function startRecording(press) {
+            press.held = true;
+            if (!window.MediaRecorder || !recordingCanvas.captureStream) {
+                showToast('Trình duyệt này chưa hỗ trợ quay video. Bạn vẫn có thể chạm để chụp ảnh.');
+                return;
+            }
+            const session = { chunks: [], controls: [], stopping: false, microphone: null };
+            recordingSession = session;
+            setRecordingControls(true);
+            shutterHint.textContent = 'Đang chuẩn bị quay…';
+            try {
+                if (!renderComposition(recordingCanvas, 1280)) throw new Error('missing-source');
+                try {
+                    if (navigator.mediaDevices?.getUserMedia) session.microphone = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    else showToast('Trình duyệt không hỗ trợ micro. Video sẽ không có âm thanh.');
+                } catch (error) {
+                    if (recordingSession === session && shutterPress === press) showToast('Không có micro hoặc chưa cấp quyền. Video sẽ không có âm thanh.');
+                }
+                if (session.stopping || recordingSession !== session || shutterPress !== press) {
+                    cleanupRecording(session);
+                    return;
+                }
+                session.stream = recordingCanvas.captureStream(30);
+                session.microphone?.getAudioTracks().forEach(track => session.stream.addTrack(track));
+                const types = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+                const mimeType = types.find(type => MediaRecorder.isTypeSupported?.(type));
+                session.recorder = new MediaRecorder(session.stream, mimeType ? { mimeType } : undefined);
+                session.recorder.addEventListener('dataavailable', event => {
+                    if (event.data.size) session.chunks.push(event.data);
+                });
+                session.recorder.addEventListener('stop', () => {
+                    const failed = session.failed;
+                    const blob = new Blob(session.chunks, { type: session.recorder.mimeType || session.chunks[0]?.type || 'video/webm' });
+                    cleanupRecording(session);
+                    if (failed || !blob.size) {
+                        showToast('Chưa quay được video. Hãy thử giữ nút chụp lâu hơn.');
+                        return;
+                    }
+                    clearCapturedVideo();
+                    capturedVideoBlob = blob;
+                    capturedVideoUrl = URL.createObjectURL(blob);
+                    capturedVideo.src = capturedVideoUrl;
+                    capturedImg.classList.add('hidden');
+                    capturedVideo.classList.remove('hidden');
+                    previewModal.classList.remove('hidden');
+                });
+                session.recorder.addEventListener('error', () => {
+                    session.failed = true;
+                    finishRecording();
+                });
+                session.recorder.start(250);
+                const started = performance.now();
+                shutter.classList.add('recording');
+                shutter.setAttribute('aria-label', 'Đang quay, thả để dừng');
+                const updateTimer = () => {
+                    const seconds = Math.floor((performance.now() - started) / 1000);
+                    shutterHint.textContent = `Đang quay ${Math.floor(seconds / 60).toString().padStart(2, '0')}:${(seconds % 60).toString().padStart(2, '0')} · Thả để dừng`;
+                };
+                updateTimer();
+                session.timer = setInterval(updateTimer, 500);
+                let lastFrame = 0;
+                const drawFrame = time => {
+                    if (session.stopping) return;
+                    try {
+                        if (time - lastFrame >= 1000 / 30) {
+                            if (!renderComposition(recordingCanvas, 1280)) throw new Error('missing-source');
+                            lastFrame = time;
+                        }
+                        session.frame = requestAnimationFrame(drawFrame);
+                    } catch (error) {
+                        session.failed = true;
+                        finishRecording();
+                    }
+                };
+                session.frame = requestAnimationFrame(drawFrame);
+            } catch (error) {
+                cleanupRecording(session);
+                showToast(error.message === 'missing-source' ? 'Chưa có camera hoặc ảnh nền để quay!' : 'Không thể bắt đầu quay video trên trình duyệt này.');
+            }
+        }
+
+        function beginShutterPress(kind, id) {
+            if (shutterPress || recordingSession) return;
+            const press = { kind, id, held: false };
+            shutterPress = press;
+            press.timer = setTimeout(() => startRecording(press), 400);
+        }
+
+        function endShutterPress(cancelled = false) {
+            const press = shutterPress;
+            if (!press) return;
+            clearTimeout(press.timer);
+            shutterPress = null;
+            lastShutterGesture = performance.now();
+            if (press.held) finishRecording();
+            else if (!cancelled) capturePhoto();
+        }
+
+        shutter.addEventListener('pointerdown', event => {
+            if (event.button !== 0 || !event.isPrimary) return;
+            event.preventDefault();
+            shutter.setPointerCapture(event.pointerId);
+            beginShutterPress('pointer', event.pointerId);
+        });
+        shutter.addEventListener('pointerup', event => {
+            if (shutterPress?.kind === 'pointer' && shutterPress.id === event.pointerId) endShutterPress();
+        });
+        shutter.addEventListener('pointercancel', () => endShutterPress(true));
+        shutter.addEventListener('lostpointercapture', () => endShutterPress(true));
+        shutter.addEventListener('contextmenu', event => event.preventDefault());
+        shutter.addEventListener('keydown', event => {
+            if (event.key !== ' ' && event.key !== 'Enter') return;
+            event.preventDefault();
+            if (!event.repeat) beginShutterPress('keyboard', event.key);
+        });
+        shutter.addEventListener('keyup', event => {
+            if (shutterPress?.kind === 'keyboard' && shutterPress.id === event.key) {
+                event.preventDefault();
+                endShutterPress();
+            }
+        });
+        shutter.addEventListener('click', event => {
+            if (event.detail === 0 && !shutterPress && !recordingSession && performance.now() - lastShutterGesture > 500) capturePhoto();
+        });
+        shutter.addEventListener('blur', () => endShutterPress(true));
+        window.addEventListener('blur', () => endShutterPress(true));
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) { endShutterPress(true); finishRecording(); }
+        });
+        window.addEventListener('pagehide', () => {
+            endShutterPress(true);
+            finishRecording();
+            if (capturedVideoUrl) URL.revokeObjectURL(capturedVideoUrl);
+        });
 
         // Modal xem trước & Tải ảnh về
         function closePreview() {
+            capturedVideo.pause();
             previewModal.classList.add('hidden');
         }
         document.getElementById('btnCloseModal').addEventListener('click', closePreview);
         document.getElementById('btnRetake').addEventListener('click', closePreview);
 
-        document.getElementById('btnDownload').addEventListener('click', () => {
-            if (!capturedImg.src) return;
-            const link = document.createElement('a');
+        document.getElementById('btnDownload').addEventListener('click', async () => {
+            if (!capturedVideoBlob && !capturedImg.src) return;
             const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-            link.download = `camerameme-${ts}.png`;
-            link.href = capturedImg.src;
+            const isVideo = Boolean(capturedVideoBlob);
+            let file;
+            if (isVideo) {
+                const type = capturedVideoBlob.type || 'video/webm';
+                const extension = type.includes('mp4') ? 'mp4' : 'webm';
+                file = new File([capturedVideoBlob], `camerameme-${ts}.${extension}`, { type });
+            } else {
+                const data = capturedImg.src.split(',');
+                const bytes = Uint8Array.from(atob(data[1]), char => char.charCodeAt(0));
+                file = new File([bytes], `camerameme-${ts}.png`, { type: 'image/png' });
+            }
+            if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+                try {
+                    await navigator.share({ files: [file] });
+                } catch (error) {
+                    if (error.name !== 'AbortError') showToast('Không thể chia sẻ. Hãy thử lại.');
+                }
+                return;
+            }
+            const link = document.createElement('a');
+            link.download = file.name;
+            link.href = isVideo ? capturedVideoUrl : capturedImg.src;
             document.body.appendChild(link);
             link.click();
-            document.body.removeChild(link);
-            showToast('Đang tải ảnh PNG về máy...');
+            link.remove();
+            showToast('Đã tải xuống. Hãy lưu vào thư viện từ mục Tải xuống.');
         });
 
         // Khởi chạy khi mở trang
         window.addEventListener('load', () => {
+            updateAspectDisplay();
+            updateFilmDisplay();
             updateOverlayDisplay();
             startCamera();
         });
