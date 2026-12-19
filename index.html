@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>camerameme — Chụp ảnh filter meme</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #050505;
+            color: #f4f4f5;
+            overflow: hidden;
+            height: 100dvh;
+            width: 100vw;
+        }
+        /* Thanh cuộn ẩn cho danh sách filter */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* Tùy chỉnh thanh trượt */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: rgba(255, 255, 255, 0.2);
+            height: 4px;
+            border-radius: 9999px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #ffffff;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+        }
+        /* Hiệu ứng flash khi chụp */
+        @keyframes flashAnim {
+            0% { opacity: 0.95; }
+            100% { opacity: 0; }
+        }
+        .animate-flash {
+            animation: flashAnim 0.35s ease-out forwards;
+        }
+        /* Khung viền nút chụp kiểu iOS/Android Camera */
+        .shutter-btn {
+            transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .shutter-btn:active {
+            transform: scale(0.9);
+        }
+        /* Font Impact cho filter chữ meme cổ điển */
+        .meme-font {
+            font-family: Impact, 'Arial Black', 'Inter', sans-serif;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            -webkit-text-stroke: 2px #000000;
+            text-shadow: 0 3px 0 #000000, 2px 0 0 #000, -2px 0 0 #000, 0 -2px 0 #000;
+        }
+    </style>
+</head>
+<body class="flex flex-col justify-between bg-black text-white">
+
+    <!-- Thanh tiêu đề trên cùng -->
+    <header class="relative z-20 flex items-center justify-between px-4 py-3 bg-gradient-to-b from-black/80 to-transparent">
+        <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-xl bg-white text-black flex items-center justify-center font-extrabold text-sm shadow">
+                CM
+            </div>
+            <h1 class="text-base font-bold tracking-tight">camera<span class="text-zinc-400">meme</span></h1>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <!-- Nút bật/tắt lật gương camera -->
+            <button id="btnMirror" type="button" title="Lật gương camera"
+                class="p-2.5 rounded-full bg-zinc-900/80 border border-white/10 text-white hover:bg-zinc-800 transition active:scale-95">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                </svg>
+            </button>
+            <!-- Nút chuyển camera trước/sau -->
+            <button id="btnSwitchCam" type="button" title="Đổi camera trước/sau"
+                class="p-2.5 rounded-full bg-zinc-900/80 border border-white/10 text-white hover:bg-zinc-800 transition active:scale-95">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+            </button>
+            <!-- Nút mở bảng chỉnh nhanh -->
+            <button id="btnToggleControls" type="button" title="Chỉnh filter"
+                class="p-2.5 rounded-full bg-zinc-900/80 border border-white/10 text-white hover:bg-zinc-800 transition active:scale-95">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Khu vực khung ngắm Camera (Viewfinder) -->
+    <main class="relative flex-1 flex items-center justify-center overflow-hidden bg-zinc-950">
+        <!-- Video stream trực tiếp từ WebRTC -->
+        <video id="cameraVideo" autoplay playsinline muted
+            class="absolute inset-0 w-full h-full object-cover transition-transform duration-150"></video>
+
+        <!-- Ảnh nền tải lên (fallback khi không có camera hoặc người dùng chọn ảnh) -->
+        <img id="bgImage" alt="Ảnh nền" class="hidden absolute inset-0 w-full h-full object-cover transition-transform duration-150" />
+
+        <!-- Lớp phủ Filter Overlay hiển thị trực tiếp -->
+        <div id="overlayLayer" class="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden">
+            <img id="overlayPreviewImg" alt="Filter Overlay" class="w-full h-full object-contain origin-center transition-opacity duration-75" />
+            <!-- Lớp chữ meme cho chế độ Viền Meme -->
+            <div id="memeTextOverlay" class="hidden absolute inset-0 flex flex-col justify-between items-center py-8 px-4 text-center">
+                <div id="memeTopText" class="meme-font text-3xl sm:text-5xl text-white font-black break-words max-w-full">
+                    KHI BẠN PHÁT HIỆN
+                </div>
+                <div id="memeBottomText" class="meme-font text-3xl sm:text-5xl text-white font-black break-words max-w-full">
+                    GÓC CHỤP NÀY QUÁ CHẤT
+                </div>
+            </div>
+        </div>
+
+        <!-- Thông báo lỗi / chưa cấp quyền camera -->
+        <div id="cameraNotice" class="hidden relative z-10 max-w-xs mx-4 p-5 rounded-3xl bg-zinc-900/95 border border-white/10 text-center shadow-2xl backdrop-blur-md">
+            <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-red-500/15 text-red-400 flex items-center justify-center">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                </svg>
+            </div>
+            <h2 class="text-sm font-semibold text-white mb-1">Chưa thể mở camera</h2>
+            <p id="cameraNoticeMsg" class="text-xs text-zinc-400 mb-4 leading-relaxed">
+                Trình duyệt chưa được cấp quyền camera hoặc thiết bị không có camera khả dụng. Bạn vẫn có thể tải ảnh từ máy để ghép filter.
+            </p>
+            <div class="flex flex-col gap-2">
+                <button id="btnRetryCam" type="button" class="w-full py-2.5 px-4 rounded-xl bg-white text-black text-xs font-semibold hover:bg-zinc-200 transition">
+                    Thử mở lại camera
+                </button>
+                <label for="inputBgFile" class="w-full py-2.5 px-4 rounded-xl bg-zinc-800 text-white text-xs font-semibold border border-white/10 hover:bg-zinc-700 transition cursor-pointer">
+                    Tải ảnh nền từ máy
+                </label>
+            </div>
+        </div>
+
+        <!-- Bảng chỉnh nhanh Scale / Opacity / Lật ngang / Tách nền -->
+        <div id="controlsPanel" class="hidden absolute bottom-3 left-3 right-3 sm:left-auto sm:right-4 sm:w-80 z-20 p-4 rounded-3xl bg-zinc-900/90 border border-white/10 backdrop-blur-xl shadow-2xl">
+            <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-semibold text-zinc-200 uppercase tracking-wider">Tùy chỉnh filter</span>
+                <button id="btnResetOverlay" type="button" class="text-[11px] text-zinc-400 hover:text-white transition">Đặt lại</button>
+            </div>
+
+            <!-- Kích thước (Scale) -->
+            <div class="mb-3">
+                <div class="flex justify-between text-xs mb-1.5">
+                    <span class="text-zinc-400">Kích thước</span>
+                    <span id="scaleVal" class="font-medium text-white">100%</span>
+                </div>
+                <input id="rangeScale" type="range" min="40" max="180" value="100" class="w-full">
+            </div>
+
+            <!-- Độ mờ (Opacity) -->
+            <div class="mb-3">
+                <div class="flex justify-between text-xs mb-1.5">
+                    <span class="text-zinc-400">Độ mờ</span>
+                    <span id="opacityVal" class="font-medium text-white">100%</span>
+                </div>
+                <input id="rangeOpacity" type="range" min="15" max="100" value="100" class="w-full">
+            </div>
+
+            <!-- Lật ngang & Tách nền cho filter tự tải -->
+            <div class="flex items-center gap-2 pt-1">
+                <button id="btnFlipFilter" type="button" class="flex-1 py-2 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-white/10 text-xs font-medium transition">
+                    Lật ngang filter
+                </button>
+                <button id="btnRemoveCustomBg" type="button" class="hidden flex-1 py-2 px-3 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-medium transition">
+                    Tách nền: Đang bật
+                </button>
+            </div>
+
+            <!-- Tùy chọn chế độ tách nền khi tải filter PNG/JPG -->
+            <div id="chromaOptions" class="hidden mt-3 pt-3 border-t border-white/10">
+                <div class="flex items-center justify-between gap-2 mb-2">
+                    <span class="text-[11px] text-zinc-400">Tách nền tự động:</span>
+                    <select id="selectBgMode" class="bg-zinc-800 text-white text-xs rounded-lg px-2 py-1 border border-white/10 outline-none">
+                        <option value="none">Giữ nguyên</option>
+                        <option value="black" selected>Tách nền đen</option>
+                        <option value="white">Tách nền trắng</option>
+                    </select>
+                </div>
+                <div class="flex justify-between text-[11px] mb-1">
+                    <span class="text-zinc-400">Ngưỡng tách (Threshold)</span>
+                    <span id="thresholdVal" class="text-white">45</span>
+                </div>
+                <input id="rangeThreshold" type="range" min="10" max="140" value="45" class="w-full">
+            </div>
+
+            <!-- Ô sửa chữ cho filter Viền Meme -->
+            <div id="memeTextInputs" class="hidden mt-3 pt-3 border-t border-white/10 flex flex-col gap-2">
+                <input id="inputTopText" type="text" value="KHI BẠN PHÁT HIỆN" placeholder="Chữ phía trên..."
+                    class="w-full px-3 py-1.5 rounded-lg bg-zinc-800 border border-white/10 text-xs text-white outline-none focus:border-white/30">
+                <input id="inputBottomText" type="text" value="GÓC CHỤP NÀY QUÁ CHẤT" placeholder="Chữ phía dưới..."
+                    class="w-full px-3 py-1.5 rounded-lg bg-zinc-800 border border-white/10 text-xs text-white outline-none focus:border-white/30">
+            </div>
+        </div>
+
+        <!-- Lớp chớp flash khi chụp -->
+        <div id="flashOverlay" class="pointer-events-none hidden absolute inset-0 bg-white z-30"></div>
+    </main>
+
+    <!-- Thanh điều khiển phía dưới -->
+    <footer class="relative z-20 bg-gradient-to-t from-black via-black/95 to-black/70 pt-3 pb-6 px-4 flex flex-col gap-4">
+        <!-- Dải chọn filter nhanh với thumbnail SVG mini -->
+        <div id="filterStrip" class="flex items-center justify-start sm:justify-center gap-2.5 overflow-x-auto no-scrollbar pb-1 px-1">
+            <!-- Các nút filter sẽ được render tự động bằng JavaScript -->
+        </div>
+
+        <!-- Hàng nút chính: Tải ảnh nền | Nút Chụp lớn | Tải filter riêng -->
+        <div class="flex items-center justify-between max-w-md w-full mx-auto px-2">
+            <!-- Nút tải ảnh nền từ máy -->
+            <label for="inputBgFile" class="flex flex-col items-center gap-1 cursor-pointer group">
+                <div class="w-12 h-12 rounded-2xl bg-zinc-900 border border-white/15 flex items-center justify-center text-zinc-200 group-hover:bg-zinc-800 transition active:scale-95">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                </div>
+                <span class="text-[10px] text-zinc-400 font-medium">Ảnh nền</span>
+            </label>
+            <input id="inputBgFile" type="file" accept="image/*" class="hidden">
+
+            <!-- Nút Chụp ảnh (Shutter button) -->
+            <button id="btnShutter" type="button" aria-label="Chụp ảnh"
+                class="shutter-btn w-[76px] h-[76px] rounded-full border-4 border-white p-1 flex items-center justify-center shadow-xl">
+                <div class="w-full h-full rounded-full bg-white"></div>
+            </button>
+
+            <!-- Nút tải filter PNG/JPG riêng -->
+            <label for="inputFilterFile" class="flex flex-col items-center gap-1 cursor-pointer group">
+                <div class="w-12 h-12 rounded-2xl bg-zinc-900 border border-white/15 flex items-center justify-center text-zinc-200 group-hover:bg-zinc-800 transition active:scale-95">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                    </svg>
+                </div>
+                <span class="text-[10px] text-zinc-400 font-medium">Filter riêng</span>
+            </label>
+            <input id="inputFilterFile" type="file" accept="image/*" class="hidden">
+        </div>
+    </footer>
+
+    <!-- Hộp thoại xem trước ảnh đã chụp -->
+    <div id="previewModal" class="hidden fixed inset-0 z-50 bg-black/95 backdrop-blur-md flex flex-col items-center justify-between p-4 sm:p-6">
+        <div class="w-full max-w-lg flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-white">Xem trước ảnh chụp</h2>
+            <button id="btnCloseModal" type="button" class="p-2 rounded-full bg-zinc-900 text-zinc-300 hover:text-white transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+
+        <div class="flex-1 w-full max-w-lg flex items-center justify-center my-4 overflow-hidden">
+            <img id="capturedImg" alt="Ảnh đã chụp" class="max-h-full max-w-full rounded-2xl border border-white/10 shadow-2xl object-contain" />
+        </div>
+
+        <div class="w-full max-w-lg flex items-center gap-3">
+            <button id="btnRetake" type="button" class="flex-1 py-3.5 px-4 rounded-2xl bg-zinc-900 border border-white/15 text-white text-sm font-semibold hover:bg-zinc-800 transition active:scale-95">
+                Chụp lại
+            </button>
+            <button id="btnDownload" type="button" class="flex-1 py-3.5 px-4 rounded-2xl bg-white text-black text-sm font-bold hover:bg-zinc-200 transition active:scale-95 flex items-center justify-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                Tải ảnh về
+            </button>
+        </div>
+    </div>
+
+    <!-- Canvas ẩn để ghép ảnh độ phân giải cao và xử lý tách nền -->
+    <canvas id="captureCanvas" class="hidden"></canvas>
+    <canvas id="processCanvas" class="hidden"></canvas>
+
+    <!-- Thông báo nhỏ (toast) thay cho alert() -->
+    <div id="toast" class="pointer-events-none hidden fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-zinc-900/95 border border-white/15 text-xs font-medium text-white shadow-xl">
+    </div>
+
+    <script>
+        /**
+         * SVG chuẩn phong cách meme "Two Soyjaks Pointing" sát hình mẫu:
+         * - Ông bên trái (gần hơn, mặt to góc dưới trái): đầu trọc, 3 nếp nhăn ngang rõ trên trán,
+         *   lông mày hơi cau, kính gọng vuông đen ôm sát mắt tròn có con ngươi đen, mũi to dọc giữa,
+         *   miệng há chữ O đen, râu quai nón/râu cằm lởm chởm nét gạch chéo nhỏ màu đen.
+         * - Ông bên phải (đứng lùi lại phía phải): đầu trọc, nếp nhăn trán, không đeo kính,
+         *   mắt trợn tròn nhìn chếch, cánh tay trái vươn dài chỉ thẳng sang trái về phía khoảng trống giữa camera,
+         *   miệng há chữ O đen, râu lởm chởm, thân trên màu trắng viền đen đậm.
+         */
+        const SOYJAKS_SVG = `
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 900" width="1000" height="900">
+            <g stroke="#0e0e0e" stroke-linecap="round" stroke-linejoin="round">
+                <!-- ================= ÔNG BÊN TRÁI (MẶT TO, ĐEO KÍNH VUÔNG) ================= -->
+                <g id="soyjaks-left">
+                    <!-- Vai & Đầu trắng viền đen -->
+                    <path d="M -25,920 L -25,395 C -12,295 45,235 135,230 C 230,225 305,280 330,368 C 350,435 360,520 352,625 C 344,745 312,845 275,920 Z" fill="#ffffff" stroke-width="7"/>
+                    <!-- 3 nếp nhăn ngang rõ trên trán -->
+                    <path d="M 48,308 Q 138,286 248,314" fill="none" stroke-width="5"/>
+                    <path d="M 65,338 Q 142,320 232,344" fill="none" stroke-width="4.5"/>
+                    <path d="M 86,366 Q 146,352 214,370" fill="none" stroke-width="4"/>
+                    <!-- Lông mày hơi cau -->
+                    <path d="M 20,418 Q 75,392 128,422" fill="none" stroke-width="6.5"/>
+                    <path d="M 188,424 Q 245,392 298,418" fill="none" stroke-width="6.5"/>
+                    <!-- Kính gọng vuông màu đen ôm sát mắt -->
+                    <path d="M -10,464 L 14,458 M 136,482 Q 162,470 188,482 M 310,472 L 336,464" fill="none" stroke-width="9"/>
+                    <path d="M 14,450 C 14,436 130,436 136,452 C 140,486 132,528 74,530 C 18,532 12,486 14,450 Z" fill="#ffffff" fill-opacity="0.22" stroke-width="8.5"/>
+                    <path d="M 188,452 C 194,436 306,436 310,452 C 314,488 302,530 248,530 C 192,530 184,488 188,452 Z" fill="#ffffff" fill-opacity="0.22" stroke-width="8.5"/>
+                    <!-- Mắt tròn có con ngươi đen -->
+                    <ellipse cx="75" cy="485" rx="22" ry="18" fill="#ffffff" stroke-width="4.5"/>
+                    <circle cx="80" cy="486" r="10" fill="#0e0e0e" stroke="none"/>
+                    <circle cx="84" cy="482" r="3" fill="#ffffff" stroke="none"/>
+                    <ellipse cx="248" cy="485" rx="22" ry="18" fill="#ffffff" stroke-width="4.5"/>
+                    <circle cx="253" cy="486" r="10" fill="#0e0e0e" stroke="none"/>
+                    <circle cx="257" cy="482" r="3" fill="#ffffff" stroke="none"/>
+                    <!-- Nếp bọng mắt dưới kính -->
+                    <path d="M 48,518 Q 76,528 104,518" fill="none" stroke-width="3.5"/>
+                    <path d="M 222,518 Q 250,528 278,518" fill="none" stroke-width="3.5"/>
+                    <!-- Mũi to dọc giữa -->
+                    <path d="M 142,510 C 130,565 118,598 118,620 C 118,642 142,648 164,648 C 186,648 206,640 202,616 C 198,594 185,562 174,512" fill="#ffffff" stroke-width="5.5"/>
+                    <!-- Rãnh má -->
+                    <path d="M 92,598 Q 52,668 48,742" fill="none" stroke-width="4.5"/>
+                    <path d="M 230,602 Q 268,668 270,740" fill="none" stroke-width="4.5"/>
+                    <!-- Miệng há to hình chữ O màu đen -->
+                    <path d="M 118,698 C 136,680 192,680 212,708 C 228,734 228,808 208,844 C 188,876 126,874 110,838 C 92,796 96,718 118,698 Z" fill="#0a0a0a" stroke-width="6.5"/>
+                    <path d="M 122,824 Q 162,802 204,824" fill="none" stroke="#383838" stroke-width="6"/>
+                    <!-- Râu quai nón / râu cằm lởm chởm nét gạch chéo nhỏ màu đen -->
+                    <g stroke-width="3.2">
+                        <path d="M 18,650 L 26,680 M 32,684 L 38,716 M 46,722 L 50,752 M 58,762 L 62,792 M 70,796 L 76,828 M 86,832 L 92,864"/>
+                        <path d="M 102,852 L 108,882 M 120,866 L 124,896 M 142,870 L 142,902 M 164,870 L 162,900 M 186,866 L 182,896 M 208,856 L 202,886"/>
+                        <path d="M 228,838 L 222,868 M 248,812 L 240,842 M 266,784 L 258,814 M 282,752 L 274,782 M 298,718 L 290,748 M 312,682 L 304,712"/>
+                        <path d="M 8,708 L 16,736 M 24,742 L 30,772 M 40,782 L 46,812 M 56,822 L 62,852 M 76,858 L 80,886"/>
+                        <path d="M 294,768 L 286,798 M 276,808 L 268,838 M 256,844 L 248,874 M 234,872 L 226,900"/>
+                        <path d="M 14,612 L 20,636 M 322,632 L 314,660 M 334,668 L 326,696"/>
+                    </g>
+                    <!-- Đường vai -->
+                    <path d="M -10,878 Q 145,922 292,880" fill="none" stroke-width="5.5"/>
+                </g>
+
+                <!-- ================= ÔNG BÊN PHẢI (ĐỨNG LÙI LẠI, CHỈ TAY SANG TRÁI) ================= -->
+                <g id="soyjaks-right">
+                    <!-- Thân trắng viền đen + Cánh tay vươn dài chỉ thẳng sang trái -->
+                    <path d="M 1020,920 L 1020,395 C 1020,342 1004,296 972,258 C 956,178 892,136 822,140 C 750,144 692,198 680,268 C 676,292 676,312 680,330 L 622,356 C 608,334 584,322 558,330 C 544,335 538,348 545,358 L 584,368 C 568,380 572,400 594,404 L 676,406 C 670,450 676,506 702,552 C 734,612 782,650 812,704 L 784,920 Z" fill="#ffffff" stroke-width="7"/>
+                    <!-- Chi tiết ngón trỏ chỉ thẳng vào khoảng trống giữa camera -->
+                    <path d="M 556,348 L 588,355 M 586,374 L 618,374 M 594,392 L 628,390" fill="none" stroke-width="5"/>
+                    <path d="M 686,326 C 694,358 696,392 684,424" fill="none" stroke-width="5"/>
+                    <!-- Nếp nhăn trán -->
+                    <path d="M 730,206 Q 814,184 902,210" fill="none" stroke-width="4.5"/>
+                    <path d="M 744,232 Q 814,212 886,234" fill="none" stroke-width="4"/>
+                    <path d="M 762,256 Q 814,242 868,258" fill="none" stroke-width="3.5"/>
+                    <!-- Lông mày -->
+                    <path d="M 712,292 Q 752,268 788,296" fill="none" stroke-width="6"/>
+                    <path d="M 844,296 Q 882,268 924,292" fill="none" stroke-width="6"/>
+                    <!-- Mắt trợn tròn nhìn chếch -->
+                    <ellipse cx="754" cy="316" rx="19" ry="15" fill="#ffffff" stroke-width="4"/>
+                    <circle cx="748" cy="316" r="9" fill="#0e0e0e" stroke="none"/>
+                    <circle cx="745" cy="312" r="2.8" fill="#ffffff" stroke="none"/>
+                    <ellipse cx="882" cy="316" rx="19" ry="15" fill="#ffffff" stroke-width="4"/>
+                    <circle cx="876" cy="316" r="9" fill="#0e0e0e" stroke="none"/>
+                    <circle cx="873" cy="312" r="2.8" fill="#ffffff" stroke="none"/>
+                    <!-- Nếp bọng mắt -->
+                    <path d="M 728,340 Q 754,350 780,340" fill="none" stroke-width="3.5"/>
+                    <path d="M 856,340 Q 882,350 908,340" fill="none" stroke-width="3.5"/>
+                    <!-- Mũi -->
+                    <path d="M 800,328 C 788,368 780,388 780,404 C 780,420 798,424 816,424 C 834,424 848,418 846,400 C 844,384 832,364 824,330" fill="#ffffff" stroke-width="5"/>
+                    <!-- Rãnh má -->
+                    <path d="M 762,394 Q 732,442 730,488" fill="none" stroke-width="4"/>
+                    <path d="M 866,396 Q 898,442 900,490" fill="none" stroke-width="4"/>
+                    <!-- Miệng há to hình chữ O đen -->
+                    <path d="M 774,446 C 794,430 842,430 860,452 C 876,474 878,530 858,558 C 838,586 786,584 770,554 C 754,520 756,466 774,446 Z" fill="#0a0a0a" stroke-width="6.5"/>
+                    <!-- Râu cằm & râu má lởm chởm -->
+                    <g stroke-width="3.2">
+                        <path d="M 702,452 L 708,478 M 716,484 L 722,510 M 730,516 L 736,542 M 744,544 L 750,570 M 760,572 L 766,598"/>
+                        <path d="M 778,586 L 782,612 M 798,594 L 800,620 M 820,596 L 820,622 M 840,592 L 838,618 M 860,584 L 856,610"/>
+                        <path d="M 880,568 L 874,594 M 898,546 L 890,572 M 914,522 L 906,548 M 928,494 L 920,520 M 942,466 L 934,492 M 956,438 L 948,464"/>
+                        <path d="M 724,528 L 730,554 M 740,560 L 746,586 M 902,566 L 894,592 M 884,586 L 876,612"/>
+                    </g>
+                    <!-- Vai / Đường nét cơ thể -->
+                    <path d="M 812,622 Q 824,656 812,704" fill="none" stroke-width="5"/>
+                    <path d="M 964,258 Q 980,362 974,478" fill="none" stroke-width="4.5"/>
+                </g>
+            </g>
+        </svg>`;
+
+        /**
+         * Mèo Há Mồm (Shocked Cat): Hai chú mèo meme ở hai góc dưới với mắt tròn xoe, miệng há chữ O, tai nhọn.
+         */
+        const CAT_SHOCKED_SVG = `
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 900" width="1000" height="900">
+            <g stroke="#111111" stroke-linecap="round" stroke-linejoin="round">
+                <!-- Mèo trái -->
+                <g transform="translate(-10, 420)">
+                    <path d="M 20,500 C 10,330 22,220 45,160 L 38,30 L 135,112 Q 195,95 255,112 L 348,26 L 336,162 C 365,230 375,340 362,500 Z" fill="#ffffff" stroke-width="7"/>
+                    <path d="M 56,64 L 116,118 L 62,148 Z" fill="#ffb6c1" stroke-width="4"/>
+                    <path d="M 326,62 L 268,118 L 320,148 Z" fill="#ffb6c1" stroke-width="4"/>
+                    <!-- Mắt tròn xoe -->
+                    <circle cx="128" cy="222" r="34" fill="#111111" stroke-width="3"/>
+                    <circle cx="118" cy="210" r="10" fill="#ffffff" stroke="none"/>
+                    <circle cx="138" cy="232" r="4" fill="#ffffff" stroke="none"/>
+                    <circle cx="258" cy="222" r="34" fill="#111111" stroke-width="3"/>
+                    <circle cx="248" cy="210" r="10" fill="#ffffff" stroke="none"/>
+                    <circle cx="268" cy="232" r="4" fill="#ffffff" stroke="none"/>
+                    <!-- Mũi hồng -->
+                    <path d="M 180,264 L 208,264 L 194,280 Z" fill="#ff8da1" stroke-width="3.5"/>
+                    <!-- Miệng há chữ O -->
+                    <ellipse cx="194" cy="340" rx="46" ry="56" fill="#0d0d0d" stroke-width="6"/>
+                    <path d="M 164,376 Q 194,358 224,376" fill="none" stroke="#ff6b81" stroke-width="6"/>
+                    <!-- Ria mép -->
+                    <path d="M 92,272 L 16,256 M 88,292 L 12,298 M 96,312 L 22,334" fill="none" stroke-width="4.5"/>
+                    <path d="M 294,272 L 368,256 M 298,292 L 374,298 M 290,312 L 364,334" fill="none" stroke-width="4.5"/>
+                </g>
+                <!-- Mèo phải -->
+                <g transform="translate(640, 440) scale(0.95)">
+                    <path d="M 20,500 C 10,330 22,220 45,160 L 38,30 L 135,112 Q 195,95 255,112 L 348,26 L 336,162 C 365,230 375,340 362,500 Z" fill="#fff8eb" stroke-width="7"/>
+                    <path d="M 56,64 L 116,118 L 62,148 Z" fill="#ffb6c1" stroke-width="4"/>
+                    <path d="M 326,62 L 268,118 L 320,148 Z" fill="#ffb6c1" stroke-width="4"/>
+                    <!-- Mắt tròn xoe -->
+                    <circle cx="128" cy="222" r="34" fill="#111111" stroke-width="3"/>
+                    <circle cx="118" cy="210" r="10" fill="#ffffff" stroke="none"/>
+                    <circle cx="258" cy="222" r="34" fill="#111111" stroke-width="3"/>
+                    <circle cx="248" cy="210" r="10" fill="#ffffff" stroke="none"/>
+                    <!-- Mũi & Miệng há chữ O -->
+                    <path d="M 180,264 L 208,264 L 194,280 Z" fill="#ff8da1" stroke-width="3.5"/>
+                    <ellipse cx="194" cy="340" rx="44" ry="52" fill="#0d0d0d" stroke-width="6"/>
+                    <!-- Ria mép -->
+                    <path d="M 92,272 L 16,256 M 88,292 L 12,298 M 96,312 L 22,334" fill="none" stroke-width="4.5"/>
+                    <path d="M 294,272 L 368,256 M 298,292 L 374,298 M 290,312 L 364,334" fill="none" stroke-width="4.5"/>
+                </g>
+            </g>
+        </svg>`;
+
+        /**
+         * Mèo Chỉ Tay (Pointing Cat): Mèo trắng góc phải giơ chân trước chỉ thẳng vào giữa màn hình,
+         * kèm một chú mèo góc trái nhìn sang.
+         */
+        const CAT_POINTING_SVG = `
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 900" width="1000" height="900">
+            <g stroke="#111111" stroke-linecap="round" stroke-linejoin="round">
+                <!-- Mèo trái nhìn sang phải -->
+                <g transform="translate(-20, 460)">
+                    <path d="M 0,460 L 0,210 L 32,75 L 122,148 Q 185,130 242,150 L 320,66 L 312,208 C 335,280 330,380 300,460 Z" fill="#ffffff" stroke-width="7"/>
+                    <path d="M 46,112 L 106,158 L 54,186 Z" fill="#ffb6c1" stroke-width="4"/>
+                    <path d="M 298,104 L 246,156 L 296,184 Z" fill="#ffb6c1" stroke-width="4"/>
+                    <!-- Mắt nhìn chếch sang phải -->
+                    <ellipse cx="140" cy="240" rx="22" ry="18" fill="#ffffff" stroke-width="4"/>
+                    <circle cx="148" cy="240" r="10" fill="#111111" stroke="none"/>
+                    <ellipse cx="250" cy="240" rx="22" ry="18" fill="#ffffff" stroke-width="4"/>
+                    <circle cx="258" cy="240" r="10" fill="#111111" stroke="none"/>
+                    <!-- Mũi & Miệng cười bựa -->
+                    <path d="M 188,274 L 214,274 L 201,288 Z" fill="#ff8da1" stroke-width="3.5"/>
+                    <path d="M 176,304 Q 201,326 226,304" fill="none" stroke-width="5"/>
+                    <path d="M 110,278 L 40,264 M 108,298 L 36,302 M 280,278 L 348,266 M 282,298 L 350,304" fill="none" stroke-width="4"/>
+                </g>
+                <!-- Mèo phải giơ chân chỉ thẳng vào giữa -->
+                <g>
+                    <path d="M 1020,920 L 1020,420 L 986,280 L 892,350 Q 825,335 765,356 L 690,275 L 700,415 C 675,460 660,485 628,495 L 520,470 C 495,464 480,486 492,506 C 502,522 528,526 552,526 L 668,546 C 680,620 715,740 735,920 Z" fill="#ffffff" stroke-width="7"/>
+                    <!-- Đệm chân hồng ở bàn tay chỉ -->
+                    <ellipse cx="520" cy="498" rx="14" ry="10" fill="#ffb6c1" stroke="none"/>
+                    <path d="M 526,482 L 548,488 M 522,510 L 546,512" fill="none" stroke-width="4"/>
+                    <!-- Tai hồng -->
+                    <path d="M 712,316 L 766,364 L 716,392 Z" fill="#ffb6c1" stroke-width="4"/>
+                    <path d="M 964,316 L 910,364 L 960,394 Z" fill="#ffb6c1" stroke-width="4"/>
+                    <!-- Mắt tròn to -->
+                    <ellipse cx="770" cy="442" rx="24" ry="20" fill="#111111" stroke-width="2"/>
+                    <circle cx="762" cy="436" r="6" fill="#ffffff" stroke="none"/>
+                    <ellipse cx="892" cy="442" rx="24" ry="20" fill="#111111" stroke-width="2"/>
+                    <circle cx="884" cy="436" r="6" fill="#ffffff" stroke="none"/>
+                    <!-- Mũi & Miệng há ngạc nhiên -->
+                    <path d="M 818,476 L 844,476 L 831,490 Z" fill="#ff8da1" stroke-width="3.5"/>
+                    <ellipse cx="831" cy="534" rx="28" ry="34" fill="#111111" stroke-width="5"/>
+                    <path d="M 730,484 L 660,472 M 730,502 L 660,508 M 926,484 L 994,472 M 926,502 L 996,508" fill="none" stroke-width="4"/>
+                </g>
+            </g>
+        </svg>`;
+
+        /**
+         * Tai Mèo (Cute Cat Ears): Đeo trực tiếp lên đầu khi chụp selfie.
+         */
+        const CAT_EARS_SVG = `
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 900" width="1000" height="900">
+            <g stroke="#111111" stroke-linecap="round" stroke-linejoin="round">
+                <!-- Tai trái -->
+                <path d="M 225,290 L 185,55 L 405,215 Z" fill="#ffffff" stroke-width="10"/>
+                <path d="M 248,255 L 222,115 L 360,218 Z" fill="#ffa6c1" stroke-width="5"/>
+                <!-- Tai phải -->
+                <path d="M 775,290 L 815,55 L 595,215 Z" fill="#ffffff" stroke-width="10"/>
+                <path d="M 752,255 L 778,115 L 640,218 Z" fill="#ffa6c1" stroke-width="5"/>
+                <!-- Mũi mèo hồng ở giữa mặt -->
+                <path d="M 465,495 Q 500,480 535,495 Q 525,532 500,542 Q 475,532 465,495 Z" fill="#ff8da1" stroke-width="6"/>
+                <path d="M 500,542 L 500,564 M 500,564 Q 465,595 435,568 M 500,564 Q 535,595 565,568" fill="none" stroke-width="6"/>
+                <!-- Ria mép hai bên -->
+                <path d="M 385,510 L 245,480 M 380,542 L 235,546 M 388,574 L 255,612" fill="none" stroke="#ffffff" stroke-width="12"/>
+                <path d="M 385,510 L 245,480 M 380,542 L 235,546 M 388,574 L 255,612" fill="none" stroke="#111111" stroke-width="5.5"/>
+                <path d="M 615,510 L 755,480 M 620,542 L 765,546 M 612,574 L 745,612" fill="none" stroke="#ffffff" stroke-width="12"/>
+                <path d="M 615,510 L 755,480 M 620,542 L 765,546 M 612,574 L 745,612" fill="none" stroke="#111111" stroke-width="5.5"/>
+                <!-- Má hồng -->
+                <ellipse cx="355" cy="545" rx="42" ry="22" fill="#ff9eb5" fill-opacity="0.65" stroke="none"/>
+                <ellipse cx="645" cy="545" rx="42" ry="22" fill="#ff9eb5" fill-opacity="0.65" stroke="none"/>
+            </g>
+        </svg>`;
+
+        /**
+         * Mèo Bựa (Crying/Smug Cat): Mèo mắt long lanh rưng rưng nước mắt ở hai góc dưới.
+         */
+        const CAT_SMUG_SVG = `
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 900" width="1000" height="900">
+            <g stroke="#111111" stroke-linecap="round" stroke-linejoin="round">
+                <!-- Mèo khóc rưng rưng (trái) -->
+                <g transform="translate(-15, 450)">
+                    <path d="M 20,470 C 12,310 24,210 48,150 L 38,32 L 136,112 Q 195,96 254,112 L 344,30 L 332,155 C 360,220 370,320 358,470 Z" fill="#f5f5f5" stroke-width="7"/>
+                    <path d="M 56,64 L 116,118 L 62,148 Z" fill="#ffb6c1" stroke-width="4"/>
+                    <path d="M 322,62 L 266,118 L 318,148 Z" fill="#ffb6c1" stroke-width="4"/>
+                    <!-- Mắt long lanh rưng rưng nước mắt -->
+                    <circle cx="132" cy="222" r="36" fill="#111111" stroke-width="3"/>
+                    <circle cx="118" cy="208" r="14" fill="#ffffff" stroke="none"/>
+                    <circle cx="148" cy="236" r="8" fill="#ffffff" stroke="none"/>
+                    <path d="M 96,238 Q 132,272 168,238" fill="none" stroke="#60d5ff" stroke-width="9"/>
+                    <circle cx="258" cy="222" r="36" fill="#111111" stroke-width="3"/>
+                    <circle cx="244" cy="208" r="14" fill="#ffffff" stroke="none"/>
+                    <circle cx="274" cy="236" r="8" fill="#ffffff" stroke="none"/>
+                    <path d="M 222,238 Q 258,272 294,238" fill="none" stroke="#60d5ff" stroke-width="9"/>
+                    <!-- Giọt nước mắt -->
+                    <path d="M 110,275 C 102,298 118,312 124,296 Z" fill="#60d5ff" stroke="#111111" stroke-width="2.5"/>
+                    <!-- Mũi & Miệng mếu -->
+                    <path d="M 182,268 L 208,268 L 195,282 Z" fill="#ff8da1" stroke-width="3"/>
+                    <path d="M 164,314 Q 195,292 226,314" fill="none" stroke-width="5.5"/>
+                </g>
+                <!-- Mèo cười bựa (phải) -->
+                <g transform="translate(640, 460) scale(0.96)">
+                    <path d="M 20,470 C 12,310 24,210 48,150 L 38,32 L 136,112 Q 195,96 254,112 L 344,30 L 332,155 C 360,220 370,320 358,470 Z" fill="#ffffff" stroke-width="7"/>
+                    <path d="M 56,64 L 116,118 L 62,148 Z" fill="#ffb6c1" stroke-width="4"/>
+                    <path d="M 322,62 L 266,118 L 318,148 Z" fill="#ffb6c1" stroke-width="4"/>
+                    <!-- Mắt lim dim bựa -->
+                    <path d="M 96,216 L 166,222" fill="none" stroke-width="6.5"/>
+                    <circle cx="132" cy="232" r="14" fill="#111111" stroke="none"/>
+                    <path d="M 222,222 L 292,216" fill="none" stroke-width="6.5"/>
+                    <circle cx="256" cy="232" r="14" fill="#111111" stroke="none"/>
+                    <!-- Mũi & Miệng cười nhếch -->
+                    <path d="M 182,272 L 208,272 L 195,286 Z" fill="#ff8da1" stroke-width="3"/>
+                    <path d="M 148,312 Q 195,332 246,304" fill="none" stroke-width="6"/>
+                    <path d="M 92,278 L 20,264 M 90,298 L 16,302 M 292,278 L 364,264 M 294,298 L 366,302" fill="none" stroke-width="4"/>
+                </g>
+            </g>
+        </svg>`;
+
+        const svgToDataUrl = (svg) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.trim());
+
+        const FILTER_CATALOG = [
+            { id: 'none', name: 'Không', type: 'none', src: null },
+            { id: 'soyjaks', name: 'Soyjaks', type: 'svg', src: svgToDataUrl(SOYJAKS_SVG) },
+            { id: 'cat_shocked', name: 'Mèo Há Mồm', type: 'svg', src: svgToDataUrl(CAT_SHOCKED_SVG) },
+            { id: 'cat_pointing', name: 'Mèo Chỉ Tay', type: 'svg', src: svgToDataUrl(CAT_POINTING_SVG) },
+            { id: 'cat_ears', name: 'Tai Mèo', type: 'svg', src: svgToDataUrl(CAT_EARS_SVG) },
+            { id: 'cat_smug', name: 'Mèo Bựa', type: 'svg', src: svgToDataUrl(CAT_SMUG_SVG) },
+            { id: 'custom', name: 'Filter riêng', type: 'custom', src: null }
+        ];
+
+        // ==================== TRẠNG THÁI ỨNG DỤNG ====================
+        const state = {
+            stream: null,
+            facingMode: 'user',
+            mirrorCamera: true,
+            usingBgImage: false,
+            activeFilter: 'soyjaks',
+            scale: 1,
+            opacity: 1,
+            flipFilter: false,
+            customRawImage: null,
+            customProcessedUrl: null,
+            bgRemoveMode: 'black',
+            bgThreshold: 45
+        };
+
+        // ==================== THAM CHIẾU DOM ====================
+        const video = document.getElementById('cameraVideo');
+        const bgImage = document.getElementById('bgImage');
+        const overlayPreviewImg = document.getElementById('overlayPreviewImg');
+        const memeTextOverlay = document.getElementById('memeTextOverlay');
+        const memeTextInputs = document.getElementById('memeTextInputs');
+        const filterStrip = document.getElementById('filterStrip');
+
+        const cameraNotice = document.getElementById('cameraNotice');
+        const cameraNoticeMsg = document.getElementById('cameraNoticeMsg');
+        const controlsPanel = document.getElementById('controlsPanel');
+        const chromaOptions = document.getElementById('chromaOptions');
+        const flashOverlay = document.getElementById('flashOverlay');
+
+        const rangeScale = document.getElementById('rangeScale');
+        const rangeOpacity = document.getElementById('rangeOpacity');
+        const rangeThreshold = document.getElementById('rangeThreshold');
+        const selectBgMode = document.getElementById('selectBgMode');
+        const scaleVal = document.getElementById('scaleVal');
+        const opacityVal = document.getElementById('opacityVal');
+        const thresholdVal = document.getElementById('thresholdVal');
+
+        const previewModal = document.getElementById('previewModal');
+        const capturedImg = document.getElementById('capturedImg');
+        const captureCanvas = document.getElementById('captureCanvas');
+        const processCanvas = document.getElementById('processCanvas');
+        const toast = document.getElementById('toast');
+
+        let toastTimer = null;
+        function showToast(msg) {
+            toast.textContent = msg;
+            toast.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toast.classList.add('hidden'), 2600);
+        }
+
+        // ==================== VẼ THANH CHỌN FILTER THUMBNAIL MINI ====================
+        function renderFilterStrip() {
+            filterStrip.innerHTML = '';
+            FILTER_CATALOG.forEach(item => {
+                if (item.id === 'custom' && !state.customProcessedUrl) return;
+                const active = state.activeFilter === item.id;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.dataset.filter = item.id;
+                btn.className = 'flex flex-col items-center gap-1 shrink-0 transition active:scale-95';
+
+                const thumb = document.createElement('div');
+                thumb.className = active
+                    ? 'w-14 h-14 rounded-2xl bg-zinc-800 border-2 border-white flex items-center justify-center overflow-hidden shadow-lg p-1'
+                    : 'w-14 h-14 rounded-2xl bg-zinc-900/90 border border-white/15 flex items-center justify-center overflow-hidden hover:bg-zinc-800 p-1';
+
+                if (item.id === 'none') {
+                    thumb.innerHTML = `<svg class="w-6 h-6 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/></svg>`;
+                } else {
+                    const imgSrc = item.id === 'custom' ? state.customProcessedUrl : item.src;
+                    const img = document.createElement('img');
+                    img.src = imgSrc;
+                    img.alt = item.name;
+                    img.className = 'w-full h-full object-contain';
+                    thumb.appendChild(img);
+                }
+
+                const label = document.createElement('span');
+                label.className = active
+                    ? 'text-[10px] font-semibold text-white whitespace-nowrap'
+                    : 'text-[10px] font-medium text-zinc-400 whitespace-nowrap';
+                label.textContent = item.name;
+
+                btn.appendChild(thumb);
+                btn.appendChild(label);
+                btn.addEventListener('click', () => {
+                    state.activeFilter = item.id;
+                    updateOverlayDisplay();
+                });
+                filterStrip.appendChild(btn);
+            });
+        }
+
+        // ==================== CẬP NHẬT FILTER OVERLAY ====================
+        function updateOverlayDisplay() {
+            const current = FILTER_CATALOG.find(f => f.id === state.activeFilter) || FILTER_CATALOG[0];
+            const isCustom = state.activeFilter === 'custom';
+
+            memeTextOverlay.classList.add('hidden');
+            memeTextInputs.classList.add('hidden');
+            chromaOptions.classList.toggle('hidden', !isCustom);
+
+            if (current.type === 'svg' && current.src) {
+                overlayPreviewImg.src = current.src;
+                overlayPreviewImg.classList.remove('hidden');
+            } else if (isCustom && state.customProcessedUrl) {
+                overlayPreviewImg.src = state.customProcessedUrl;
+                overlayPreviewImg.classList.remove('hidden');
+            } else {
+                overlayPreviewImg.classList.add('hidden');
+            }
+
+            const flipX = state.flipFilter ? -1 : 1;
+            overlayPreviewImg.style.transform = `scale(${state.scale * flipX}, ${state.scale})`;
+            overlayPreviewImg.style.opacity = state.opacity;
+
+            renderFilterStrip();
+        }
+
+        // ==================== HÀM XỬ LÝ CAMERA ====================
+        function applyCameraTransform() {
+            const shouldMirror = state.facingMode === 'user' && state.mirrorCamera && !state.usingBgImage;
+            video.style.transform = shouldMirror ? 'scaleX(-1)' : 'none';
+        }
+
+        function stopCamera() {
+            if (state.stream) {
+                state.stream.getTracks().forEach(track => track.stop());
+                state.stream = null;
+            }
+        }
+
+        async function startCamera() {
+            stopCamera();
+            state.usingBgImage = false;
+            bgImage.classList.add('hidden');
+            video.classList.remove('hidden');
+            cameraNotice.classList.add('hidden');
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                cameraNoticeMsg.textContent = 'Trình duyệt không hỗ trợ mở camera trực tiếp. Bạn vẫn có thể tải ảnh từ máy để ghép filter.';
+                cameraNotice.classList.remove('hidden');
+                return;
+            }
+
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        facingMode: state.facingMode,
+                        width: { ideal: 1920, max: 3840 },
+                        height: { ideal: 1080, max: 2160 }
+                    },
+                    audio: false
+                });
+                state.stream = stream;
+                video.srcObject = stream;
+                applyCameraTransform();
+            } catch (err) {
+                cameraNoticeMsg.textContent = 'Chưa được cấp quyền camera hoặc không tìm thấy camera khả dụng. Bạn có thể thử lại hoặc tải ảnh nền từ máy.';
+                cameraNotice.classList.remove('hidden');
+            }
+        }
+
+        // ==================== TÁCH NỀN ĐEN / TRẮNG CHO FILTER RIÊNG ====================
+        function processCustomFilterImage() {
+            const img = state.customRawImage;
+            if (!img) return;
+            const w = img.naturalWidth || img.width;
+            const h = img.naturalHeight || img.height;
+            processCanvas.width = w;
+            processCanvas.height = h;
+            const ctx = processCanvas.getContext('2d', { willReadFrequently: true });
+            ctx.clearRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+
+            const mode = state.bgRemoveMode;
+            if (mode !== 'none') {
+                const imageData = ctx.getImageData(0, 0, w, h);
+                const data = imageData.data;
+                const thresh = state.bgThreshold;
+                const softEdge = 28; // làm mềm viền tránh răng cưa
+
+                for (let i = 0; i < data.length; i += 4) {
+                    const r = data[i];
+                    const g = data[i + 1];
+                    const b = data[i + 2];
+                    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+
+                    if (mode === 'black') {
+                        if (lum <= thresh) {
+                            data[i + 3] = 0;
+                        } else if (lum < thresh + softEdge) {
+                            const alpha = (lum - thresh) / softEdge;
+                            data[i + 3] = Math.round(data[i + 3] * alpha);
+                        }
+                    } else if (mode === 'white') {
+                        const inv = 255 - lum;
+                        if (inv <= thresh) {
+                            data[i + 3] = 0;
+                        } else if (inv < thresh + softEdge) {
+                            const alpha = (inv - thresh) / softEdge;
+                            data[i + 3] = Math.round(data[i + 3] * alpha);
+                        }
+                    }
+                }
+                ctx.putImageData(imageData, 0, 0);
+            }
+
+            state.customProcessedUrl = processCanvas.toDataURL('image/png');
+            if (state.activeFilter === 'custom') {
+                updateOverlayDisplay();
+            }
+        }
+
+        // ==================== CHỤP ẢNH & GHÉP VÀO CANVAS ĐỘ PHÂN GIẢI CAO ====================
+        function capturePhoto() {
+            // Xác định nguồn nền (video hoặc ảnh tải lên)
+            const sourceEl = state.usingBgImage ? bgImage : video;
+            const srcW = state.usingBgImage ? bgImage.naturalWidth : video.videoWidth;
+            const srcH = state.usingBgImage ? bgImage.naturalHeight : video.videoHeight;
+
+            if (!srcW || !srcH) {
+                showToast('Chưa có camera hoặc ảnh nền để chụp!');
+                return;
+            }
+
+            // Hiệu ứng flash
+            flashOverlay.classList.remove('hidden', 'animate-flash');
+            void flashOverlay.offsetWidth;
+            flashOverlay.classList.add('animate-flash');
+            setTimeout(() => flashOverlay.classList.add('hidden'), 360);
+
+            // Tính kích thước canvas đầu ra theo đúng khung hiển thị hiện tại (object-cover)
+            const viewfinder = video.parentElement;
+            const viewW = viewfinder.clientWidth || 720;
+            const viewH = viewfinder.clientHeight || 1280;
+            const viewAspect = viewW / viewH;
+            // Nâng độ phân giải để ảnh sắc nét (ưu tiên theo ảnh gốc, tối đa 2560px)
+            const naturalLongEdge = Math.max(srcW, srcH);
+            const targetLongEdge = Math.min(Math.max(naturalLongEdge, 1920), 2560);
+            let outW, outH;
+            if (viewAspect >= 1) {
+                outW = targetLongEdge;
+                outH = Math.round(targetLongEdge / viewAspect);
+            } else {
+                outH = targetLongEdge;
+                outW = Math.round(targetLongEdge * viewAspect);
+            }
+
+            captureCanvas.width = outW;
+            captureCanvas.height = outH;
+            const ctx = captureCanvas.getContext('2d');
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.clearRect(0, 0, outW, outH);
+
+            // 1. Vẽ nền camera/ảnh (crop giống object-cover)
+            const srcAspect = srcW / srcH;
+            let drawW, drawH, offsetX, offsetY;
+            if (srcAspect > viewAspect) {
+                drawH = outH;
+                drawW = outH * srcAspect;
+                offsetX = (outW - drawW) / 2;
+                offsetY = 0;
+            } else {
+                drawW = outW;
+                drawH = outW / srcAspect;
+                offsetX = 0;
+                offsetY = (outH - drawH) / 2;
+            }
+
+            ctx.save();
+            const shouldMirror = state.facingMode === 'user' && state.mirrorCamera && !state.usingBgImage;
+            if (shouldMirror) {
+                ctx.translate(outW, 0);
+                ctx.scale(-1, 1);
+            }
+            ctx.drawImage(sourceEl, offsetX, offsetY, drawW, drawH);
+            ctx.restore();
+
+            // 2. Vẽ lớp Filter Overlay
+            ctx.save();
+            ctx.globalAlpha = state.opacity;
+
+            if (state.activeFilter !== 'none') {
+                const imgToDraw = overlayPreviewImg;
+                if (imgToDraw && imgToDraw.complete && imgToDraw.naturalWidth > 0) {
+                    const iw = imgToDraw.naturalWidth;
+                    const ih = imgToDraw.naturalHeight;
+                    const fitRatio = Math.min(outW / iw, outH / ih);
+                    const fw = iw * fitRatio;
+                    const fh = ih * fitRatio;
+
+                    ctx.translate(outW / 2, outH / 2);
+                    const flipX = state.flipFilter ? -1 : 1;
+                    ctx.scale(state.scale * flipX, state.scale);
+                    ctx.drawImage(imgToDraw, -fw / 2, -fh / 2, fw, fh);
+                }
+            }
+            ctx.restore();
+
+            // 3. Hiển thị modal xem trước
+            capturedImg.src = captureCanvas.toDataURL('image/png');
+            previewModal.classList.remove('hidden');
+        }
+
+        function wrapTextCanvas(ctx, text, x, y, maxWidth, lineHeight, fromBottom = false) {
+            const words = text.split(' ');
+            const lines = [];
+            let line = '';
+            for (let n = 0; n < words.length; n++) {
+                const testLine = line + (line ? ' ' : '') + words[n];
+                if (ctx.measureText(testLine).width > maxWidth && n > 0) {
+                    lines.push(line);
+                    line = words[n];
+                } else {
+                    line = testLine;
+                }
+            }
+            lines.push(line);
+
+            const startY = fromBottom ? y - (lines.length - 1) * lineHeight : y;
+            lines.forEach((l, idx) => {
+                const ly = startY + idx * lineHeight;
+                ctx.strokeText(l, x, ly);
+                ctx.fillText(l, x, ly);
+            });
+        }
+
+        // ==================== GẮN SỰ KIỆN ====================
+        // Lật gương camera
+        document.getElementById('btnMirror').addEventListener('click', () => {
+            state.mirrorCamera = !state.mirrorCamera;
+            applyCameraTransform();
+            showToast(state.mirrorCamera ? 'Đã bật lật gương' : 'Đã tắt lật gương');
+        });
+
+        // Đổi camera trước / sau
+        document.getElementById('btnSwitchCam').addEventListener('click', () => {
+            state.facingMode = state.facingMode === 'user' ? 'environment' : 'user';
+            startCamera();
+            showToast(state.facingMode === 'user' ? 'Camera trước' : 'Camera sau');
+        });
+
+        // Bật/tắt bảng chỉnh filter
+        document.getElementById('btnToggleControls').addEventListener('click', () => {
+            controlsPanel.classList.toggle('hidden');
+        });
+
+        // Thử lại camera
+        document.getElementById('btnRetryCam').addEventListener('click', startCamera);
+
+        // Chỉnh Scale / Opacity / Lật ngang
+        rangeScale.addEventListener('input', (e) => {
+            state.scale = Number(e.target.value) / 100;
+            scaleVal.textContent = `${e.target.value}%`;
+            updateOverlayDisplay();
+        });
+
+        rangeOpacity.addEventListener('input', (e) => {
+            state.opacity = Number(e.target.value) / 100;
+            opacityVal.textContent = `${e.target.value}%`;
+            updateOverlayDisplay();
+        });
+
+        document.getElementById('btnFlipFilter').addEventListener('click', () => {
+            state.flipFilter = !state.flipFilter;
+            updateOverlayDisplay();
+        });
+
+        document.getElementById('btnResetOverlay').addEventListener('click', () => {
+            state.scale = 1;
+            state.opacity = 1;
+            state.flipFilter = false;
+            rangeScale.value = 100;
+            rangeOpacity.value = 100;
+            scaleVal.textContent = '100%';
+            opacityVal.textContent = '100%';
+            updateOverlayDisplay();
+            showToast('Đã đặt lại filter');
+        });
+
+        // Sửa chữ meme (giữ an toàn nếu element tồn tại)
+        const inputTopText = document.getElementById('inputTopText');
+        const inputBottomText = document.getElementById('inputBottomText');
+        const memeTopText = document.getElementById('memeTopText');
+        const memeBottomText = document.getElementById('memeBottomText');
+        if (inputTopText && memeTopText) {
+            inputTopText.addEventListener('input', (e) => {
+                memeTopText.textContent = e.target.value;
+            });
+        }
+        if (inputBottomText && memeBottomText) {
+            inputBottomText.addEventListener('input', (e) => {
+                memeBottomText.textContent = e.target.value;
+            });
+        }
+
+        // Chọn filter nhanh
+        document.querySelectorAll('.filter-chip').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.activeFilter = btn.dataset.filter;
+                updateOverlayDisplay();
+            });
+        });
+
+        // Tải ảnh nền từ máy
+        document.getElementById('inputBgFile').addEventListener('change', (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                stopCamera();
+                state.usingBgImage = true;
+                bgImage.src = ev.target.result;
+                bgImage.classList.remove('hidden');
+                video.classList.add('hidden');
+                cameraNotice.classList.add('hidden');
+                showToast('Đã tải ảnh nền từ máy');
+            };
+            reader.readAsDataURL(file);
+            e.target.value = '';
+        });
+
+        // Tải filter riêng (PNG/JPG) kèm tự động tách nền đen/trắng
+        document.getElementById('inputFilterFile').addEventListener('change', (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const img = new Image();
+                img.onload = () => {
+                    state.customRawImage = img;
+                    state.activeFilter = 'custom';
+                    processCustomFilterImage();
+                    controlsPanel.classList.remove('hidden');
+                    showToast('Đã tải filter riêng (có thể chỉnh tách nền)');
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+            e.target.value = '';
+        });
+
+        // Chỉnh chế độ tách nền & ngưỡng threshold
+        selectBgMode.addEventListener('change', (e) => {
+            state.bgRemoveMode = e.target.value;
+            processCustomFilterImage();
+        });
+
+        rangeThreshold.addEventListener('input', (e) => {
+            state.bgThreshold = Number(e.target.value);
+            thresholdVal.textContent = e.target.value;
+            processCustomFilterImage();
+        });
+
+        // Nút chụp ảnh
+        document.getElementById('btnShutter').addEventListener('click', capturePhoto);
+
+        // Modal xem trước & Tải ảnh về
+        function closePreview() {
+            previewModal.classList.add('hidden');
+        }
+        document.getElementById('btnCloseModal').addEventListener('click', closePreview);
+        document.getElementById('btnRetake').addEventListener('click', closePreview);
+
+        document.getElementById('btnDownload').addEventListener('click', () => {
+            if (!capturedImg.src) return;
+            const link = document.createElement('a');
+            const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+            link.download = `camerameme-${ts}.png`;
+            link.href = capturedImg.src;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast('Đang tải ảnh PNG về máy...');
+        });
+
+        // Khởi chạy khi mở trang
+        window.addEventListener('load', () => {
+            updateOverlayDisplay();
+            startCamera();
+        });
+    </script>
+</body>
+</html>
